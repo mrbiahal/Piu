@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+
+        <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:paddingTop="16dp" android:textColor="@color/text" android:textSize="22sp" />
+        <ImageButton android:id="@+id/mic" android:layout_width="104dp" android:layout_height="104dp"
+            android:layout_gravity="center" android:layout_marginTop="20dp" android:background="@drawable/round"
+            android:contentDescription="Bolna shuru karein" android:padding="26dp" android:scaleType="fitCenter"
+            android:src="@drawable/ic_mic" />
+        <Switch android:id="@+id/wake" style="@style/Btn" android:layout_marginTop="20dp" android:textColor="@color/text"
+            android:text="Piu hamesha sune" />
+        <TextView android:id="@+id/log" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:background="@drawable/card" android:padding="16dp"
+            android:lineSpacingMultiplier="1.2" android:textColor="@color/text" android:textSize="16sp" />
+
+        <TextView style="@style/Label" android:text="Setup: ek baar sab karein" />
+        <Button android:id="@+id/perm" style="@style/Btn" />
+        <Button android:id="@+id/overlay" style="@style/Btn" />
+        <Button android:id="@+id/assist" style="@style/Btn" android:text="3. Default assistant banayein" />
+        <Button android:id="@+id/battery" style="@style/Btn" />
+        <Button android:id="@+id/touch" style="@style/Btn" />
+        <Button android:id="@+id/notif" style="@style/Btn" />
+        <Switch android:id="@+id/read" style="@style/Btn" android:textColor="@color/text"
+            android:text="Message aane par padhkar sunaye" />
+
+        <TextView style="@style/Label" android:text="Jagane wale shabd (English mein, comma se alag)" />
+        <EditText android:id="@+id/phrase" style="@style/Field" android:inputType="text" />
+        <TextView style="@style/Label" android:text="Bolne ki bhasha" />
+        <Spinner android:id="@+id/lang" style="@style/Field" />
+        <TextView style="@style/Label" android:text="AI key (Gemini ya Claude)" />
+        <EditText android:id="@+id/key" style="@style/Field" android:inputType="textPassword" android:importantForAutofill="no" />
+        <TextView style="@style/Label" android:text="AI model (khali chhodein to default)" />
+        <EditText android:id="@+id/model" style="@style/Field" android:inputType="textNoSuggestions" />
+        <Button android:id="@+id/save" style="@style/Btn" android:layout_marginTop="16dp" android:text="Save karein" />
+    </LinearLayout>
+</ScrollView>

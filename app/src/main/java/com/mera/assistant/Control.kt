@@ -1,0 +1,141 @@
+package com.mera.assistant
+
+import android.accessibilityservice.AccessibilityService
+import android.app.Notification
+import android.app.RemoteInput
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
+/** Screen par ungli ka kaam: tap, scroll, likhna, home/back. Screen ka text kahin bheja nahi jata. */
+class TouchService : AccessibilityService() {
+    companion object {
+        var me: TouchService? = null
+        private val PLAY = Regex("play video|वीडियो चला", RegexOption.IGNORE_CASE)
+        private val AD = Regex("sponsored|\\bad\\b|प्रायोजित|विज्ञापन", RegexOption.IGNORE_CASE)
+        private val SEND = Regex("^(send|भेजें)$", RegexOption.IGNORE_CASE)
+        // Paise wali apps mein Piu kabhi tap ya type nahi karegi
+        private val MONEY = Regex("bank|upi|paisa|phonepe|paytm|bhim|wallet|cred|\\bpay\\b|mobikwik|nbu", RegexOption.IGNORE_CASE)
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+
+    override fun onServiceConnected() { me = this }
+    override fun onUnbind(i: Intent?): Boolean { me = null; return super.onUnbind(i) }
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
+    override fun onInterrupt() {}
+
+    private fun all(root: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> {
+        val out = ArrayList<AccessibilityNodeInfo>()
+        fun walk(n: AccessibilityNodeInfo?) {
+            if (n == null || out.size > 3000) return
+            out.add(n); for (i in 0 until n.childCount) walk(n.getChild(i))
+        }
+        walk(root); return out
+    }
+
+    private fun press(node: AccessibilityNodeInfo): Boolean {
+        var n: AccessibilityNodeInfo? = node
+        while (n != null) { if (n.isClickable) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK); n = n.parent }
+        return false
+    }
+
+    /** App khulne tak baar baar dekho, mile to tap karo */
+    private fun wait(pkg: String, delay: Long, tries: Int, done: (Boolean) -> Unit, find: (List<AccessibilityNodeInfo>) -> AccessibilityNodeInfo?) {
+        main.postDelayed({
+            val root = rootInActiveWindow
+            val node = if (root?.packageName?.toString()?.startsWith(pkg) == true) find(all(root)) else null
+            if (node != null && press(node)) done(true)
+            else if (tries > 1) wait(pkg, 500, tries - 1, done, find)
+            else done(false)
+        }, delay)
+    }
+
+    fun playFirst(done: (Boolean) -> Unit) = wait("com.google.android.youtube", 2500, 16, done) { l ->
+        l.firstOrNull { val d = it.contentDescription?.toString() ?: ""; PLAY.containsMatchIn(d) && !AD.containsMatchIn(d) }
+    }
+
+    fun sendWhatsApp(done: (Boolean) -> Unit) = wait("com.whatsapp", 1200, 16, done) { l ->
+        l.firstOrNull { it.viewIdResourceName?.endsWith(":id/send") == true }
+            ?: l.firstOrNull { SEND.matches(it.contentDescription?.toString() ?: "") }
+    }
+
+    private fun money(): Boolean {
+        val p = rootInActiveWindow?.packageName?.toString() ?: return false
+        val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString() } catch (e: Exception) { "" }
+        return MONEY.containsMatchIn(p) || MONEY.containsMatchIn(label)
+    }
+
+    /** null = ho gaya, warna wajah */
+    fun tap(label: String, latin: (String) -> String): String? {
+        if (money()) return "money"
+        val m = LinkedHashMap<String, AccessibilityNodeInfo>()
+        for (n in all(rootInActiveWindow)) {
+            val s = (n.text ?: n.contentDescription)?.toString() ?: continue
+            if (s.length in 1..60 && n.isVisibleToUser) m.putIfAbsent(latin(s), n)
+        }
+        val best = Match.best(latin(label), m.keys).minByOrNull { it.length } ?: return "missing"
+        return if (press(m.getValue(best))) null else "missing"
+    }
+
+    fun type(s: String): String? {
+        if (money()) return "money"
+        val n = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "missing"
+        if (n.isPassword) return "money"
+        val b = Bundle(); b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, s)
+        return if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) null else "missing"
+    }
+
+    fun scroll(up: Boolean): Boolean {
+        val n = all(rootInActiveWindow).firstOrNull { it.isScrollable } ?: return false
+        return n.performAction(if (up) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+    }
+
+    fun key(k: String): Boolean = performGlobalAction(when (k) {
+        "back" -> GLOBAL_ACTION_BACK
+        "recents" -> GLOBAL_ACTION_RECENTS
+        "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
+        "screenshot" -> GLOBAL_ACTION_TAKE_SCREENSHOT
+        "lock" -> GLOBAL_ACTION_LOCK_SCREEN
+        else -> GLOBAL_ACTION_HOME
+    })
+}
+
+class Incoming(val key: String, val who: String, val text: String, private val action: Notification.Action) {
+    fun reply(c: Context, s: String) {
+        val inputs = action.remoteInputs
+        val b = Bundle(); for (r in inputs) b.putCharSequence(r.resultKey, s)
+        val i = Intent(); RemoteInput.addResultsToIntent(inputs, i, b)
+        action.actionIntent.send(c, 0, i)
+    }
+}
+
+/** Naye message pakadta hai. Message sirf bolkar sunaya jata hai, AI ko nahi bheja jata. */
+class MessageListener : NotificationListenerService() {
+    companion object { var last: Incoming? = null }
+
+    override fun onNotificationPosted(s: StatusBarNotification?) {
+        val n = s?.notification ?: return
+        if (s.packageName == packageName || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val x = n.extras
+        if (x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)) return
+        val act = n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true } ?: return
+        val who = x.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: return
+        val text = x.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: return
+        val old = last
+        val m = Incoming(s.key, who, text, act)
+        last = m
+        if (old != null && old.key == m.key && old.text == m.text) return
+        if (Commands.secret(text) || !Prefs(this).read) return
+        val am = getSystemService(AudioManager::class.java)
+        if (am.mode != AudioManager.MODE_NORMAL || am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        Handler(Looper.getMainLooper()).post { AssistantService.me?.incoming(m) }
+    }
+}

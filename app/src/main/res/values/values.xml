@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Piu</string>
+    <string name="touch_info">Aapke bolne par Piu screen par tap, scroll aur type karti hai: YouTube par gaana chalana, WhatsApp par Send dabana. Screen ka text phone se bahar nahi jata.</string>
+    <color name="bg">#10201E</color>
+    <color name="card">#1B302D</color>
+    <color name="accent">#F2B544</color>
+    <color name="text">#F3F1E8</color>
+    <color name="dim">#A9BBB6</color>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text</item>
+    </style>
+    <style name="Clear" parent="android:Theme.Translucent.NoTitleBar" />
+    <style name="Btn">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="Label">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:textColor">@color/dim</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="Field">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textColorHint">@color/dim</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+</resources>

@@ -1,0 +1,129 @@
+package com.mera.assistant
+
+import android.Manifest
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.Spinner
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+
+class MainActivity : Activity() {
+    private lateinit var prefs: Prefs
+    private val langs = listOf("hi-IN", "en-IN")
+
+    private fun ok(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        prefs = Prefs(this)
+        setContentView(R.layout.main)
+        findViewById<View>(R.id.mic).setOnClickListener { withMic { AssistantService.send(this, AssistantService.LISTEN) } }
+        findViewById<Switch>(R.id.wake).setOnClickListener {
+            if (prefs.wake) AssistantService.send(this, AssistantService.STOP)
+            else withMic { prefs.wake = true; AssistantService.send(this, AssistantService.WAKE) }
+            it.postDelayed({ refresh() }, 300)
+        }
+        findViewById<View>(R.id.perm).setOnClickListener {
+            val p = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE,
+                Manifest.permission.SEND_SMS, Manifest.permission.ANSWER_PHONE_CALLS)
+            if (Build.VERSION.SDK_INT >= 33) p.add(Manifest.permission.POST_NOTIFICATIONS)
+            requestPermissions(p.toTypedArray(), 1)
+        }
+        val me = Uri.parse("package:$packageName")
+        findViewById<View>(R.id.overlay).setOnClickListener { open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me)) }
+        findViewById<View>(R.id.assist).setOnClickListener { open(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+        findViewById<View>(R.id.battery).setOnClickListener { open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me)) }
+
+        findViewById<View>(R.id.touch).setOnClickListener { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        findViewById<View>(R.id.notif).setOnClickListener { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        val read = findViewById<Switch>(R.id.read); read.isChecked = prefs.read
+        read.setOnClickListener { prefs.read = read.isChecked }
+
+        val phrase = findViewById<EditText>(R.id.phrase); phrase.setText(prefs.phrase)
+        val key = findViewById<EditText>(R.id.key); key.setText(prefs.key)
+        val model = findViewById<EditText>(R.id.model); model.setText(prefs.model)
+        val lang = findViewById<Spinner>(R.id.lang)
+        lang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("Hindi", "English (India)"))
+        lang.setSelection(langs.indexOf(prefs.lang).coerceAtLeast(0))
+        findViewById<View>(R.id.save).setOnClickListener {
+            prefs.phrase = phrase.text.toString(); prefs.key = key.text.toString(); prefs.model = model.text.toString()
+            prefs.lang = langs[lang.selectedItemPosition]
+            phrase.setText(prefs.phrase)
+            if (prefs.wake) withMic { AssistantService.send(this, AssistantService.WAKE) }
+            toast("Save ho gaya")
+        }
+    }
+
+    private fun withMic(f: () -> Unit) {
+        if (ok(Manifest.permission.RECORD_AUDIO)) f() else toast("Pehle neeche wala button 1 dabakar permission dein")
+    }
+
+    private fun open(i: Intent) = try { startActivity(i) } catch (e: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+
+    override fun onResume() {
+        super.onResume()
+        Bus.listener = { refresh() }
+        refresh()
+        if (prefs.wake && ok(Manifest.permission.RECORD_AUDIO)) AssistantService.send(this, AssistantService.WAKE)
+    }
+
+    override fun onPause() { Bus.listener = null; super.onPause() }
+
+    private fun refresh() {
+        findViewById<TextView>(R.id.status).text = Bus.status
+        val log = findViewById<TextView>(R.id.log)
+        log.text = Bus.log.joinToString("\n"); log.visibility = if (Bus.log.isEmpty()) View.GONE else View.VISIBLE
+        findViewById<Switch>(R.id.wake).isChecked = prefs.wake
+        fun mark(id: Int, s: String, done: Boolean) { findViewById<Button>(id).text = if (done) "$s ✓" else s }
+        mark(R.id.perm, "1. Mic, contacts aur call, SMS ki permission",
+            ok(Manifest.permission.RECORD_AUDIO) && ok(Manifest.permission.READ_CONTACTS) && ok(Manifest.permission.CALL_PHONE) &&
+                ok(Manifest.permission.SEND_SMS) && ok(Manifest.permission.ANSWER_PHONE_CALLS))
+        mark(R.id.overlay, "2. Doosri apps ke upar dikhne dein", Settings.canDrawOverlays(this))
+        mark(R.id.touch, "5. Screen control (Accessibility)", TouchService.me != null)
+        mark(R.id.notif, "6. Message padhna aur jawab dena",
+            Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true)
+        mark(R.id.battery, "4. Battery limit hatayein", getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
+    }
+
+    override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) = refresh()
+}
+
+/** Home/power button dabane par: khulo, sunna shuru karo, hat jao */
+class AssistActivity : Activity() {
+    override fun onResume() {
+        super.onResume()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            AssistantService.send(this, AssistantService.LISTEN)
+        else startActivity(Intent(this, MainActivity::class.java))
+        finish()
+    }
+}
+
+/** Android restart ke baad mic khud chalu nahi karne deta, isliye notification dikhate hain */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action != Intent.ACTION_BOOT_COMPLETED || !Prefs(c).wake) return
+        AssistantService.channel(c)
+        val open = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        c.getSystemService(NotificationManager::class.java).notify(2,
+            Notification.Builder(c, AssistantService.CHANNEL).setSmallIcon(R.drawable.ic_mic).setContentTitle("Piu ko chalu karein")
+                .setContentText("Wake word ke liye yahan tap karein").setContentIntent(open).setAutoCancel(true).build())
+    }
+}
