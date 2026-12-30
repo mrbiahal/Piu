@@ -18,6 +18,7 @@ import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -42,7 +43,8 @@ class MainActivity : Activity() {
         }
         findViewById<View>(R.id.perm).setOnClickListener {
             val p = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE,
-                Manifest.permission.SEND_SMS, Manifest.permission.ANSWER_PHONE_CALLS)
+                Manifest.permission.SEND_SMS, Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CALENDAR,
+                Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
             if (Build.VERSION.SDK_INT >= 33) p.add(Manifest.permission.POST_NOTIFICATIONS)
             requestPermissions(p.toTypedArray(), 1)
         }
@@ -62,8 +64,19 @@ class MainActivity : Activity() {
         val lang = findViewById<Spinner>(R.id.lang)
         lang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("Hindi", "English (India)"))
         lang.setSelection(langs.indexOf(prefs.lang).coerceAtLeast(0))
+        fun box(id: Int, s: String) = findViewById<EditText>(id).also { it.setText(s) }
+        val sos = box(R.id.sos, prefs.sos); val names = box(R.id.busyNames, prefs.busyNames)
+        val busyText = box(R.id.busyText, prefs.busyText); val routines = box(R.id.routines, prefs.routines)
+        val speed = findViewById<SeekBar>(R.id.speed); speed.progress = prefs.speed - 5
+        val pitch = findViewById<SeekBar>(R.id.pitch); pitch.progress = prefs.pitch - 5
+        val mood = findViewById<Spinner>(R.id.mood)
+        mood.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("Seedhi baat", "Mazakiya", "Pyaar se"))
+        mood.setSelection(prefs.mood)
         findViewById<View>(R.id.save).setOnClickListener {
             prefs.phrase = phrase.text.toString(); prefs.key = key.text.toString(); prefs.model = model.text.toString()
+            prefs.sos = sos.text.toString(); prefs.busyNames = names.text.toString(); prefs.busyText = busyText.text.toString()
+            prefs.routines = routines.text.toString(); prefs.mood = mood.selectedItemPosition
+            prefs.speed = speed.progress + 5; prefs.pitch = pitch.progress + 5
             prefs.lang = langs[lang.selectedItemPosition]
             phrase.setText(prefs.phrase)
             if (prefs.wake) withMic { AssistantService.send(this, AssistantService.WAKE) }
@@ -92,9 +105,10 @@ class MainActivity : Activity() {
         log.text = Bus.log.joinToString("\n"); log.visibility = if (Bus.log.isEmpty()) View.GONE else View.VISIBLE
         findViewById<Switch>(R.id.wake).isChecked = prefs.wake
         fun mark(id: Int, s: String, done: Boolean) { findViewById<Button>(id).text = if (done) "$s ✓" else s }
-        mark(R.id.perm, "1. Mic, contacts aur call, SMS ki permission",
+        mark(R.id.perm, "1. Mic, contacts aur call, SMS, location, calendar",
             ok(Manifest.permission.RECORD_AUDIO) && ok(Manifest.permission.READ_CONTACTS) && ok(Manifest.permission.CALL_PHONE) &&
-                ok(Manifest.permission.SEND_SMS) && ok(Manifest.permission.ANSWER_PHONE_CALLS))
+                ok(Manifest.permission.SEND_SMS) && ok(Manifest.permission.ANSWER_PHONE_CALLS) &&
+                ok(Manifest.permission.ACCESS_COARSE_LOCATION) && ok(Manifest.permission.READ_CALENDAR))
         mark(R.id.overlay, "2. Doosri apps ke upar dikhne dein", Settings.canDrawOverlays(this))
         mark(R.id.touch, "5. Screen control (Accessibility)", TouchService.me != null)
         mark(R.id.notif, "6. Message padhna aur jawab dena",
@@ -119,7 +133,9 @@ class AssistActivity : Activity() {
 /** Android restart ke baad mic khud chalu nahi karne deta, isliye notification dikhate hain */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action != Intent.ACTION_BOOT_COMPLETED || !Prefs(c).wake) return
+        if (i.action != Intent.ACTION_BOOT_COMPLETED && i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        Reminders.restore(c)
+        if (!Prefs(c).wake) return
         AssistantService.channel(c)
         val open = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         c.getSystemService(NotificationManager::class.java).notify(2,

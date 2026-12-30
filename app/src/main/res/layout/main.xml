@@ -24,7 +24,7 @@
         <Button android:id="@+id/touch" style="@style/Btn" />
         <Button android:id="@+id/notif" style="@style/Btn" />
         <Switch android:id="@+id/read" style="@style/Btn" android:textColor="@color/text"
-            android:text="Message aane par padhkar sunaye" />
+            android:text="Message aur caller ka naam sunaye" />
 
         <TextView style="@style/Label" android:text="Jagane wale shabd (English mein, comma se alag)" />
         <EditText android:id="@+id/phrase" style="@style/Field" android:inputType="text" />
@@ -34,6 +34,20 @@
         <EditText android:id="@+id/key" style="@style/Field" android:inputType="textPassword" android:importantForAutofill="no" />
         <TextView style="@style/Label" android:text="AI model (khali chhodein to default)" />
         <EditText android:id="@+id/model" style="@style/Field" android:inputType="textNoSuggestions" />
+        <TextView style="@style/Label" android:text="Emergency numbers (comma se alag, pehle wale ko call)" />
+        <EditText android:id="@+id/sos" style="@style/Field" android:inputType="text" android:digits="0123456789+, " android:hint="9876543210, 9123456780" />
+        <TextView style="@style/Label" android:text="Busy hone par kise jawab jaye (naam, comma se alag)" />
+        <EditText android:id="@+id/busyNames" style="@style/Field" android:inputType="text" />
+        <TextView style="@style/Label" android:text="Busy jawab" />
+        <EditText android:id="@+id/busyText" style="@style/Field" android:inputType="text" />
+        <TextView style="@style/Label" android:text="Mode: naam = kaam, kaam (har line mein ek)" />
+        <EditText android:id="@+id/routines" style="@style/Field" android:inputType="textMultiLine" android:minLines="3" android:gravity="top" />
+        <TextView style="@style/Label" android:text="Piu ka mizaaj" />
+        <Spinner android:id="@+id/mood" style="@style/Field" />
+        <TextView style="@style/Label" android:text="Bolne ki speed" />
+        <SeekBar android:id="@+id/speed" style="@style/Bar" android:max="15" />
+        <TextView style="@style/Label" android:text="Awaaz: bhaari se patli" />
+        <SeekBar android:id="@+id/pitch" style="@style/Bar" android:max="15" />
         <Button android:id="@+id/save" style="@style/Btn" android:layout_marginTop="16dp" android:text="Save karein" />
     </LinearLayout>
 </ScrollView>

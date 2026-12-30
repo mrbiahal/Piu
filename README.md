@@ -18,6 +18,12 @@ App mein 1 se 6 tak ke button dabayein, AI key daalein, Save karein, "Piu hamesh
 - Rahul ko WhatsApp karo ki main late hu | Rahul ko message karo ki ... | message padho | reply karo ki ...
 - Instagram kholkar Rahul ko message karo ki ... (Telegram, Messenger jaisi apps mein bhi)
 - lock my phone
+- Good morning Piu (time, mausam, aaj ke kaam, naye message) | aaj mausam kaisa hai
+- yaad rakhna gaadi ki chaabi almari mein hai | gaadi ki chaabi kahan hai | kya yaad hai | (shabd) bhool jao
+- kal 5 baje dawai yaad dilana | 10 minute baad ... yaad dilana | reminder batao | saare reminder hatao
+- gaadi mode | raat mode (app mein apne mode likh sakte hain)
+- main busy hoon | ab free hoon | message sunana band
+- madad karo | Piu kahan ho | screen padho | screen samjhao | dheere bolo | tez bolo
 - alarm, timer, torch, kisi bhi app ko kholo, rasta batao, screenshot lo, home jao, peeche jao, neeche scroll karo, phone lock karo
 - (button ka naam) par click karo | type (text) | koi bhi sawaal
 
@@ -25,6 +31,12 @@ App mein 1 se 6 tak ke button dabayein, AI key daalein, Save karein, "Piu hamesh
 - Message bhejne se pehle Piu padhkar poochti hai; "haan" par hi bhejti hai.
 - OTP jaise message zor se nahi padhe jate. Aaye hue message AI ko nahi bheje jate.
 - Bank/UPI apps aur password mein tap ya type nahi hota. Kuch bank apps Accessibility chalu hone par khulne se mana kar sakti hain; tab button 5 band kar dein.
+
+- **Emergency:** "madad karo" ke 12 second baad app mein likhe numbers ko location SMS jata hai aur pehle number par call lagti hai. Rokne ke liye "nahi" bolein ya panel par tap karein. Network, SMS balance aur location par nirbhar hai, isliye ise 112 ka badal na samjhein. Jinke number daalein unhe pehle bata dein aur ek baar test karein.
+- Busy jawab sirf app mein likhe naamon ko, har busy mode mein ek hi baar jata hai.
+- "Yaad rakhna" wali baatein phone mein rehti hain, AI ko nahi jati. Password phir bhi na rakhwayein.
+- "Screen samjhao" bolne par us screen ka text AI (Gemini/Claude) ko jata hai. "Screen padho" mein nahi jata.
+- Mausam ke liye lagbhag 10 km tak ki mota-moti location open-meteo.com ko jati hai.
 
 ## Seemayein
 - Phone ka lock nahi khol sakti. Wi-Fi/Bluetooth ki setting khulti hai.

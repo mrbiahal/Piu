@@ -9,8 +9,8 @@ android {
         applicationId = "com.mera.assistant"
         minSdk = 29
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "2.0"
     }
     // Ek hi key, taaki naya APK purane ke upar update ho sake
     signingConfigs {

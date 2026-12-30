@@ -104,6 +104,14 @@ class TouchService : AccessibilityService() {
         return if (press(m.getValue(best))) null else "missing"
     }
 
+    /** Screen ka text; paise wali app ya password dikhe to null */
+    fun read(): String? {
+        if (money()) return null
+        val l = all(rootInActiveWindow).filter { it.isVisibleToUser }
+        if (l.any { it.isPassword }) return null
+        return l.mapNotNull { (it.text ?: it.contentDescription)?.toString()?.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(". ")
+    }
+
     fun type(s: String): String? {
         if (money()) return "money"
         val n = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "missing"
@@ -138,10 +146,32 @@ class Incoming(val key: String, val who: String, val text: String, private val a
 
 /** Naye message pakadta hai. Message sirf bolkar sunaya jata hai, AI ko nahi bheja jata. */
 class MessageListener : NotificationListenerService() {
-    companion object { var last: Incoming? = null }
+    companion object { var last: Incoming? = null
+        val senders = LinkedHashSet<String>()
+        private val replied = HashSet<String>()
+        fun freshBusy() = replied.clear()
+        private var ringing = ""
+    }
+
+    private val latin by lazy { android.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII") }
+
+    /** Dialer ki "call aa raha hai" notification se naam */
+    private fun ring(s: StatusBarNotification, n: Notification) {
+        val am = getSystemService(AudioManager::class.java)
+        if (am.mode != AudioManager.MODE_RINGTONE || ringing == s.key || !Prefs(this).read || Prefs(this).busy) return
+        val who = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: return
+        ringing = s.key
+        Handler(Looper.getMainLooper()).post { AssistantService.me?.ringing(who) }
+    }
+
+    override fun onNotificationRemoved(s: StatusBarNotification?) { if (s?.key == ringing) ringing = "" }
 
     override fun onNotificationPosted(s: StatusBarNotification?) {
         val n = s?.notification ?: return
+        if (n.category == Notification.CATEGORY_CALL) {
+            if (s.packageName == getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage) ring(s, n)
+            return
+        }
         if (s.packageName == packageName || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val x = n.extras
         if (x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)) return
@@ -152,7 +182,18 @@ class MessageListener : NotificationListenerService() {
         val m = Incoming(s.key, who, text, act)
         last = m
         if (old != null && old.key == m.key && old.text == m.text) return
-        if (Commands.secret(text) || !Prefs(this).read) return
+        synchronized(senders) { senders.add(who) }
+        val prefs = Prefs(this)
+        if (prefs.busy) {
+            val chosen = prefs.busyNames.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            val w = latin.transliterate(who)
+            if (w !in replied && chosen.any { Match.score(latin.transliterate(it), w) >= 0.945 }) {
+                replied.add(w)
+                try { m.reply(this, prefs.busyText) } catch (e: Exception) { replied.remove(w) }
+            }
+            return
+        }
+        if (Commands.secret(text) || !prefs.read) return
         val am = getSystemService(AudioManager::class.java)
         if (am.mode != AudioManager.MODE_NORMAL || am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         Handler(Looper.getMainLooper()).post { AssistantService.me?.incoming(m) }

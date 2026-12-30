@@ -10,6 +10,20 @@ class Prefs(c: Context) {
         get() = p.getString("phrase", null)?.ifBlank { null } ?: Wake.DEFAULT
         set(v) = p.edit().putString("phrase", Wake.clean(v)).apply()
     var lang: String get() = p.getString("lang", "hi-IN") ?: "hi-IN"; set(v) = p.edit().putString("lang", v).apply()
+    private fun s(k: String, d: String) = p.getString(k, d) ?: d
+    private fun put(k: String, v: String) = p.edit().putString(k, v).apply()
+    var reminders: String get() = s("reminders", "[]"); set(v) = put("reminders", v)
+    var notes: List<String> get() = s("notes", "").lines().filter { it.isNotBlank() }; set(v) = put("notes", v.joinToString("\n") { it.replace("\n", " ") })
+    var routines: String get() = s("routines", Routine.DEFAULT); set(v) = put("routines", v)
+    var busy: Boolean get() = p.getBoolean("busy", false); set(v) = p.edit().putBoolean("busy", v).apply()
+    var busyNames: String get() = s("busyNames", ""); set(v) = put("busyNames", v)
+    var busyText: String get() = s("busyText", "Main abhi busy hoon, thodi der mein baat karta/karti hoon."); set(v) = put("busyText", v)
+    var sos: String get() = s("sos", ""); set(v) = put("sos", v)
+    val sosNumbers get() = sos.split(",").map { n -> n.filter { it.isDigit() || it == '+' } }.filter { it.length >= 3 }.take(5)
+    var mood: Int get() = p.getInt("mood", 0); set(v) = p.edit().putInt("mood", v).apply()
+    /** 5..20 = 0.5x..2x */
+    var speed: Int get() = p.getInt("speed", 10); set(v) = p.edit().putInt("speed", v.coerceIn(5, 20)).apply()
+    var pitch: Int get() = p.getInt("pitch", 10); set(v) = p.edit().putInt("pitch", v.coerceIn(5, 20)).apply()
     var read: Boolean get() = p.getBoolean("read", true); set(v) = p.edit().putBoolean("read", v).apply()
     var wake: Boolean get() = p.getBoolean("wake", false); set(v) = p.edit().putBoolean("wake", v).apply()
 }

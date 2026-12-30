@@ -58,6 +58,28 @@ class CommandsTest {
         assertEquals("hello piu, ok diamond", Wake.clean(" Hello  Piu!, OK Diamond,,"))
     }
 
+    @Test fun extras() {
+        ok("Madad karo", "emergency"); ok("बचाओ", "emergency"); ok("Piu kahan ho", "find_phone"); ok("तुम कहां हो", "find_phone")
+        ok("Rahul ki madad karo", null); ok("gaadi ki chaabi kahan hai", null)
+        ok("Good morning Piu", "morning"); ok("Aaj mausam kaisa hai", "weather"); ok("main busy hoon", "busy", "on"); ok("ab free hoon", "busy", "off")
+        ok("Yaad rakhna gaadi ki chaabi almari mein hai", "remember", "gaadi ki chaabi almari mein hai"); ok("reminder batao", "reminders")
+        ok("screen par kya likha hai", "screen", "read"); ok("screen samjhao", "screen", "explain"); ok("dheere bolo", "speed", "down")
+        ok("message sunana band", "read_mode", "off"); ok("google maps kholo", "open_app", "google maps")
+        val now = java.time.LocalDateTime.of(2026, 12, 31, 14, 0)
+        fun r(s: String, d: Int, h: Int, m: Int, w: String) { assertEquals(s, "remind", Commands.parse(s)?.name)
+            assertEquals(s, now.toLocalDate().plusDays(d.toLong()).atTime(h, m) to w, Remind.parse(s, now)) }
+        r("Kal 5 baje dawai yaad dilana", 1, 17, 0, "dawai"); r("5 baje meeting yaad dilana", 0, 17, 0, "meeting")
+        r("mujhe 10 minute baad paani peene ki yaad dilana", 0, 14, 10, "paani peene"); r("kal subah 6:30 baje walk yaad dila dena", 1, 6, 30, "walk")
+        r("1 baje 2 goli yaad dilana", 1, 13, 0, "2 goli"); r("कल शाम 7 बजे दवाई याद दिलाना", 1, 19, 0, "दवाई"); r("aaj raat 9 baje doodh lana yaad dilana", 0, 21, 0, "doodh lana")
+        assertEquals(null to "dawai", Remind.parse("dawai yaad dilana", now))
+        val n = listOf("gaadi ki chaabi almari mein hai", "wifi ka naam sharma hai")
+        assertEquals(n[0], Recall.find("gaadi ki chaabi kahan hai", n)); assertEquals(null, Recall.find("bharat ki rajdhani kya hai", n))
+        val id = { s: String -> s }
+        assertEquals(3, Routine.find("Gaadi mode chalu karo", Routine.DEFAULT, id)?.size); assertEquals(3, Routine.find("gadi mode", Routine.DEFAULT, id)?.size)
+        assertEquals(null, Routine.find("mode", Routine.DEFAULT, id)); assertEquals(null, Routine.find("gaadi", Routine.DEFAULT, id))
+        for (l in Routine.all(Routine.DEFAULT).values) for (s in l) assertEquals(s, true, Commands.parse(s) != null)
+    }
+
     @Test fun names() {
         val n = listOf("Rahul Sharma", "Rahul Verma", "Mummy", "Papa", "Papa Office", "Priya", "Pooja")
         assertEquals(listOf("Rahul Sharma", "Rahul Verma"), Match.best("rahul", n))

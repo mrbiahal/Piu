@@ -69,6 +69,82 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
         else -> t("स्क्रीन पर वो नहीं मिला।", "I could not find that on screen.")
     }
 
+    fun recall(text: String): String? = Recall.find(text, Prefs(c).notes)
+
+    fun routine(text: String): String? {
+        val steps = Routine.find(text, Prefs(c).routines) { latin.transliterate(it) } ?: return null
+        // Message bhejna poochkar hota hai, isliye wo yahan nahi chalta
+        val skip = setOf("sms", "whatsapp", "message_app", "reply", "read_message", "emergency", "find_phone", "stop", "screen")
+        val bad = ArrayList<String>()
+        for (s in steps) { val a = Commands.parse(s); if (a == null || a.name in skip) bad.add(s) else run(a) }
+        return if (bad.isEmpty()) t("हो गया।", "Done.") else t("ये नहीं हुआ: ", "These did not run: ") + bad.joinToString(", ")
+    }
+
+    fun callIn(who: String): String {
+        pending = { s ->
+            val u = Commands.clean(s); val y = Commands.yes(s)
+            when {
+                y == false || Regex("kaat|kat do|cut|reject|काट|कट").containsMatchIn(u) -> ring(false)
+                y == true || Regex("utha|receive|उठा").containsMatchIn(u) -> ring(true)
+                else -> null
+            }
+        }
+        return t("$who का कॉल है, उठाऊं?", "$who is calling. Shall I answer?")
+    }
+
+    private fun spoken(at: java.time.LocalDateTime): String {
+        val d = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), at.toLocalDate())
+        val day = when (d) { 0L -> t("आज", "today"); 1L -> t("कल", "tomorrow"); 2L -> t("परसों", "the day after tomorrow")
+            else -> at.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", if (hi) Locale("hi", "IN") else Locale.ENGLISH)) }
+        val h = at.hour; val h12 = if (h % 12 == 0) 12 else h % 12
+        val clock = if (at.minute == 0) "$h12" else "$h12:%02d".format(Locale.US, at.minute)
+        val part = when (h) { in 4..11 -> "सुबह"; in 12..15 -> "दोपहर"; in 16..19 -> "शाम"; else -> "रात" }
+        return t("$day $part $clock बजे", "$day at $clock ${if (h < 12) "AM" else "PM"}")
+    }
+
+    private fun remind(x: Act): String {
+        val (at, what) = if (x.b.isNotBlank()) java.time.LocalDateTime.parse(x.b) to x.a else Remind.parse(x.a, java.time.LocalDateTime.now())
+        if (at == null) { pending = { s -> if (Remind.parse(s, java.time.LocalDateTime.now()).first == null) null else remind(Act("remind", "$what $s")) }
+            return t("कितने बजे याद दिलाऊं?", "What time should I remind you?") }
+        if (what.isBlank()) { pending = { s -> remind(Act("remind", s, at.toString())) }; return t("क्या याद दिलाना है?", "What should I remind you about?") }
+        if (!at.isAfter(java.time.LocalDateTime.now())) return t("वो समय निकल चुका है।", "That time has passed.")
+        Reminders.add(c, at, what)
+        return t("ठीक है, ${spoken(at)} याद दिलाया जाएगा: $what।", "Okay, reminder set for ${spoken(at)}: $what.")
+    }
+
+    private fun morning(): String {
+        val d = Daily(c)
+        val out = arrayListOf(t("गुड मॉर्निंग!", "Good morning!"), perform(Act("date")), perform(Act("time")))
+        d.weather(hi)?.let { out.add(it) }
+        val todo = d.today()
+        out.add(if (todo.isEmpty()) t("आज के लिए कोई काम नहीं लिखा है।", "Nothing on your list today.") else t("आज के काम: ", "Today: ") + todo.joinToString(", ") + ".")
+        val from = synchronized(MessageListener.senders) { MessageListener.senders.toList().also { MessageListener.senders.clear() } }
+        if (from.isNotEmpty()) out.add(t("मैसेज आए हैं: ", "Messages from: ") + from.takeLast(5).joinToString(", ") + ".")
+        return out.joinToString(" ")
+    }
+
+    /** Background thread par. SMS sabko, phir pehle number par call. */
+    fun emergency(): String {
+        val nums = Prefs(c).sosNumbers
+        if (nums.isEmpty()) {
+            go(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "112", null)))
+            return t("इमरजेंसी नंबर नहीं डाले गए हैं। 112 सामने है, कॉल दबाइए।", "No emergency numbers are saved. 112 is on screen, tap call.")
+        }
+        var sent = 0
+        if (c.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+            val l = Daily(c).place(8)
+            val where = if (l == null) "Location nahi mil payi." else {
+                val mins = (System.currentTimeMillis() - l.time) / 60000
+                "Meri location${if (mins > 5) " ($mins minute purani)" else ""}: https://maps.google.com/?q=%.5f,%.5f".format(Locale.US, l.latitude, l.longitude)
+            }
+            for (n in nums) try { sms(n, "Mujhe madad chahiye! $where"); sent++ } catch (e: Exception) { }
+        }
+        val can = c.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        go(Intent(if (can) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", nums[0], null)))
+        return if (sent > 0) t("$sent लोगों को मैसेज भेज दिया, कॉल लग रही है।", "Messaged $sent people, calling now.")
+        else t("मैसेज नहीं जा पाया, कॉल लग रही है।", "The message could not be sent, calling now.")
+    }
+
     fun clearPending() { pending = null }
 
     fun run(x: Act): String = try { perform(x) } catch (e: Exception) {
@@ -116,6 +192,36 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
                 return ""
             }
             "message_app" -> return messageApp(x)
+            "morning" -> return morning()
+            "weather" -> return Daily(c).weather(hi) ?: t("मौसम नहीं मिल पाया। लोकेशन और इंटरनेट चालू कीजिए।", "I could not get the weather. Turn on location and internet.")
+            "remind" -> return remind(x)
+            "reminders" -> {
+                val l = Reminders.list(c).sortedBy { it.at }.take(5)
+                return if (l.isEmpty()) t("कोई रिमाइंडर नहीं है।", "No reminders.") else l.joinToString(". ") {
+                    spoken(java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.at), java.time.ZoneId.systemDefault())) + ": " + it.text } + "."
+            }
+            "clear_reminders" -> {
+                pending = { if (Commands.yes(it) == true) { Reminders.clear(c); t("सब हटा दिए।", "All removed.") } else t("ठीक है, रहने दिए।", "Okay, kept them.") }
+                return t("सारे रिमाइंडर हटा दूं?", "Remove all reminders?")
+            }
+            "remember" -> { val p = Prefs(c); p.notes = p.notes + x.a; return t("याद रख लिया।", "I will remember that.") }
+            "notes" -> return Prefs(c).notes.takeLast(8).joinToString(". ").ifEmpty { t("अभी कुछ याद नहीं रखवाया है।", "Nothing saved yet.") }
+            "forget" -> {
+                val p = Prefs(c); val w = x.a.split(" ")
+                val hit = p.notes.filter { n -> w.all { " $n ".contains(" $it ") } }
+                if (hit.isEmpty()) return t("ऐसा कुछ याद नहीं है।", "I have nothing like that.")
+                p.notes = p.notes - hit.toSet(); return t("भुला दिया: ", "Forgotten: ") + hit.joinToString(", ")
+            }
+            "busy" -> {
+                val p = Prefs(c); p.busy = x.a == "on"; MessageListener.freshBusy()
+                return when {
+                    x.a != "on" -> t("ठीक है, अब अपने आप जवाब नहीं जाएगा।", "Okay, automatic replies are off.")
+                    p.busyNames.isBlank() -> t("बिजी मोड चालू। जवाब किसे जाए, उनके नाम ऐप में लिख दीजिए।", "Busy mode on. Add names in the app for automatic replies.")
+                    else -> t("बिजी मोड चालू। इन्हें जवाब जाएगा: ", "Busy mode on. Replying to: ") + p.busyNames
+                }
+            }
+            "read_mode" -> { Prefs(c).read = x.a == "on"; return t("ठीक है।", "Okay.") }
+            "speed" -> { val p = Prefs(c); p.speed += if (x.a == "up") 2 else -2; return t("अब ऐसे बोलूं तो ठीक है।", "This is my new speed.") }
             "youtube" -> return play(x.a)
             "reply" -> return MessageListener.last?.let { reply(it, x.a) } ?: t("कोई नया मैसेज नहीं है।", "There is no recent message.")
             "read_message" -> return MessageListener.last?.let { announce(it) } ?: t("कोई नया मैसेज नहीं है।", "There is no recent message.")

@@ -43,6 +43,25 @@ object Commands {
         if (t.isEmpty()) return null
         if (t in setOf("stop", "cancel", "chup", "ruko", "ruk jao", "bas", "rehne do", "बस", "चुप", "रुको", "रहने दो", "कैंसिल")) return Act("stop")
 
+        if (Regex("^(?:(?:please |mujhe )?(?:madad|help) (?:karo|kijiye|me|chahiye)|help|bachao(?: mujhe)?|mujhe bachao|emergency|मदद करो|मुझे मदद चाहिए|बचाओ|मुझे बचाओ|इमरजेंसी)$").matches(t)) return Act("emergency")
+        if (Regex("^(?:(?:tum |piu |diamond |phone |mera phone |तुम |फोन |मेरा फोन )?(?:kahan|kaha|कहां|कहाँ) (?:ho|hai|हो|है)(?: (?:tum|piu|diamond|तुम))?|where are you|find my phone)$").matches(t)) return Act("find_phone")
+        if (Regex("^(?:good morning|गुड मॉर्निंग|suprabhat|सुप्रभात)(?: .*)?$").matches(t)) return Act("morning")
+        if (Regex("^(?:aaj (?:ka |kaisa )?)?(?:mausam|weather|मौसम)(?: .*)?$|^आज (?:का |कैसा )?मौसम.*$|^(?:what is|what's|how is) the weather.*$").matches(t)) return Act("weather")
+        if (Remind.ASK.containsMatchIn(t)) return Act("remind", t)
+        if (Regex("^(?:(?:mere |saare |मेरे |सारे )?(?:reminders?|रिमाइंडर)) (?:batao|sunao|dikhao|बताओ|सुनाओ|दिखाओ)$").matches(t)) return Act("reminders")
+        if (Regex("^(?:(?:mere |saare |sab |मेरे |सारे |सब )?(?:reminders?|रिमाइंडर)) (?:hatao|hata do|delete karo|cancel karo|हटाओ|हटा दो)$").matches(t)) return Act("clear_reminders")
+        Regex("^(?:(?:ye|yeh|ये|यह) )?(?:yaad (?:rakhna|rakho|rakh lo)|remember|याद (?:रखना|रखो|रख लो)) (?:(?:ki|that|कि|की) )?(.+)$").find(t)?.let { return Act("remember", it.groupValues[1]) }
+        if (Regex("^(?:(?:tumhe |tumhein |तुम्हें )?(?:kya kya|kya|क्या क्या|क्या) (?:yaad|याद) (?:hai|rakha hai|है|रखा है))$").matches(t)) return Act("notes")
+        Regex("^(.+?) (?:bhool jao|bhul jao|भूल जाओ)$").find(t)?.let { return Act("forget", it.groupValues[1]) }
+        if (Regex("^(?:main |mai |i am |i'm |मैं )?(?:busy|बिजी) (?:hoon|hun|hu|हूं|हूँ)$|^i(?: am|'m) busy$|^busy mode(?: on)?$").matches(t)) return Act("busy", "on")
+        if (Regex("^(?:main |mai |मैं )?(?:ab |अब )?(?:free|फ्री) (?:hoon|hun|hu|हूं|हूँ)$|^i(?: am|'m) free$|^busy mode (?:off|band karo)$").matches(t)) return Act("busy", "off")
+        if (Regex("^(?:message|मैसेज) (?:sunana|सुनाना) (?:chalu|on|चालू)(?: .*)?$").matches(t)) return Act("read_mode", "on")
+        if (Regex("^(?:message|मैसेज) (?:sunana|सुनाना) (?:band|off|बंद)(?: .*)?$").matches(t)) return Act("read_mode", "off")
+        if (Regex("^(?:thoda |थोड़ा )?(?:dheere|dhire|धीरे) (?:bolo|बोलो)$").matches(t)) return Act("speed", "down")
+        if (Regex("^(?:thoda |थोड़ा )?(?:tez|jaldi|तेज|तेज़|जल्दी) (?:bolo|बोलो)$").matches(t)) return Act("speed", "up")
+        if (Regex("^(?:screen|स्क्रीन) (?:padho|padh do|पढ़ो|पढ़ दो)$|^(?:screen|स्क्रीन) (?:par|pe|पर|पे) (?:kya|क्या) (?:likha |लिखा )?(?:hai|है)$|^read (?:the )?screen$").matches(t)) return Act("screen", "read")
+        if (Regex("^(?:(?:ye |is |ये |इस )?(?:screen|स्क्रीन)(?: ko| को)? (?:samjhao|samjha do|समझाओ|समझा दो))$|^explain (?:the |this )?screen$").matches(t)) return Act("screen", "explain")
+
         if (Regex("^(?:call|phone|कॉल|फोन|फ़ोन) (?:uthao|utha lo|receive karo|pick karo|उठाओ|उठा लो|रिसीव करो)$|^answer(?: the)? call$").matches(t)) return Act("answer_call")
         if (Regex("^(?:call|phone|कॉल|फोन|फ़ोन) (?:kaato|kato|kaat do|kat do|cut karo|cut kar do|reject karo|काटो|काट दो|कट करो|रिजेक्ट करो)$|^reject(?: the)? call$").matches(t)) return Act("reject_call")
         if (Regex("^(?:last |naya |aakhri |नया |आखिरी )?(?:message|msg|मैसेज) (?:padho|padh do|sunao|suna do|पढ़ो|पढ़ दो|सुनाओ|सुना दो)$|^read(?: my| the)?(?: last)? message$").matches(t)) return Act("read_message")
@@ -105,7 +124,7 @@ object Commands {
         Regex("^(.+?) (?:ka|का) (?:rasta|raasta|रास्ता)(?: .*)?$").find(t)?.let { return Act("navigate", it.groupValues[1]) }
         Regex("^navigate to (.+)$").find(t)?.let { return Act("navigate", it.groupValues[1]) }
         Regex("^(.+?) (?:search|google|सर्च|गूगल) (?:karo|kar do|करो|कर दो)$").find(t)?.let { return Act("search", it.groupValues[1]) }
-        Regex("^(?:search|google) (?:for )?(.+)$").find(t)?.let { return Act("search", it.groupValues[1]) }
+        Regex("^(?:search|google) (?:for )?(?!.*(?:kholo|khol do|kholna|open karo|open kar do)$)(.+)$").find(t)?.let { return Act("search", it.groupValues[1]) }
 
         Regex("^(.+?) (?:kholo|khol do|kholna|open karo|open kar do|खोलो|खोल दो|ओपन करो)$").find(t)?.let { return Act("open_app", it.groupValues[1]) }
         Regex("^(?:open|launch) (.+)$").find(t)?.let { return Act("open_app", it.groupValues[1]) }
@@ -193,5 +212,6 @@ object Wake {
         p.split(" ").fold(listOf("")) { acc, w -> acc.flatMap { a -> (sounds[w] ?: listOf(w)).map { "$a $it".trim() } } }
     }.distinct()
 
+    val morning = listOf("good morning", "good morning diamond") + expand("good morning piu")
     fun hit(heard: String, phrases: List<String>) = phrases.any { " $heard ".contains(" $it ") }
 }
