@@ -1,7 +1,7 @@
 package com.mera.assistant
 
 /** Ek kaam: naam + do values. AI bhi isi roop mein jawab deta hai. */
-data class Act(val name: String, val a: String = "", val b: String = "", val say: String = "")
+data class Act(val name: String, val a: String = "", val b: String = "", val say: String = "", val app: String = "")
 
 /** Offline commands. Jo yahan match na ho wo AI ke paas jata hai. */
 object Commands {
@@ -16,7 +16,7 @@ object Commands {
         Regex("^(?:recent apps?|recents)(?: (?:dikhao|kholo))?$") to "recents",
         Regex("^(?:show )?notifications?(?: (?:dikhao|kholo))?$|^नोटिफिकेशन (?:दिखाओ|खोलो)$") to "notifications",
         Regex("^(?:take (?:a )?)?screen ?shot(?: (?:lo|le lo|lelo|lena))?$|^स्क्रीन ?शॉट(?: (?:लो|ले लो))?$") to "screenshot",
-        Regex("^(?:lock(?: the)? (?:phone|screen)|(?:phone|screen) lock(?: (?:karo|kar do))?)$|^(?:फोन|स्क्रीन) लॉक(?: (?:करो|कर दो))?$") to "lock")
+        Regex("^(?:please )?lock(?: (?:the|my|mera))? (?:phone|screen|mobile)(?: (?:please|karo|kar do))?$|^(?:mera |my )?(?:(?:phone|screen|mobile) )?(?:ko )?lock (?:karo|kar do|kar de|kardo)$|^(?:phone|screen) lock$|^(?:मेरा )?(?:(?:फोन|फ़ोन|स्क्रीन|मोबाइल) )?(?:को )?लॉक (?:करो|कर दो|कर दे)$|^लॉक (?:माय|माई) (?:फोन|फ़ोन)$") to "lock")
 
     /** true = haan, false = nahi, null = kuch aur */
     fun yes(raw: String): Boolean? {
@@ -60,6 +60,17 @@ object Commands {
 
         if (has(t, "timer", "टाइमर")) duration(t)?.let { return Act("timer", it.toString()) }
         if (has(t, "alarm", "अलार्म", "jagana", "jaga dena", "जगाना", "जगा देना")) clock(t)?.let { return Act("alarm", it) }
+
+        // "Instagram kholkar Rahul ko message karo ki hi"
+        Regex("^((?:(?! ko | को ).)+?) (?:par|pe|पर|पे|khol ?kar|khol ?ke|kholo aur|open kar ?ke|open karo aur|खोलकर|खोल कर|खोलके|खोल के|खोलो और|ओपन करके|ओपन कर के) (.+?) (?:ko|को) (?:message|msg|मैसेज) ?(?:karo|kar do|bhejo|bhej do|करो|कर दो|भेजो|भेज दो)? ?(?:(?:ki|that|कि|की) )?(.*)$")
+            .find(t)?.let {
+                val (app, who, msg) = it.destructured
+                return when (app) {
+                    "whatsapp", "व्हाट्सएप", "व्हाट्सप्प", "वॉट्सऐप" -> Act("whatsapp", who, msg)
+                    "sms", "messages", "message", "मैसेज" -> Act("sms", who, msg)
+                    else -> Act("message_app", who, msg, app = app)
+                }
+            }
 
         // Message, call se pehle: "Rahul ko message karo ki call kare"
         Regex("^(.+?) (?:ko|को) (?:(?:whatsapp|व्हाट्सएप|व्हाट्सप्प|वॉट्सऐप) ?(?:par|pe|पर|पे)? ?(?:message|msg|मैसेज)?) ?(?:karo|kar do|bhejo|bhej do|करो|कर दो|भेजो|भेज दो)? ?(?:(?:ki|that|कि|की) )?(.*)$")

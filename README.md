@@ -16,6 +16,8 @@ App mein 1 se 6 tak ke button dabayein, AI key daalein, Save karein, "Piu hamesh
 - Kesariya gaana chalao | gaana roko | agla gaana | volume badhao
 - Rahul ko call karo | call uthao | call kaat do
 - Rahul ko WhatsApp karo ki main late hu | Rahul ko message karo ki ... | message padho | reply karo ki ...
+- Instagram kholkar Rahul ko message karo ki ... (Telegram, Messenger jaisi apps mein bhi)
+- lock my phone
 - alarm, timer, torch, kisi bhi app ko kholo, rasta batao, screenshot lo, home jao, peeche jao, neeche scroll karo, phone lock karo
 - (button ka naam) par click karo | type (text) | koi bhi sawaal
 

@@ -62,9 +62,28 @@ class TouchService : AccessibilityService() {
         l.firstOrNull { val d = it.contentDescription?.toString() ?: ""; PLAY.containsMatchIn(d) && !AD.containsMatchIn(d) }
     }
 
-    fun sendWhatsApp(done: (Boolean) -> Unit) = wait("com.whatsapp", 1200, 16, done) { l ->
+    fun isMoney(s: String) = MONEY.containsMatchIn(s)
+
+    fun sendIn(pkg: String, done: (Boolean) -> Unit) = wait(pkg, 1200, 16, done) { l ->
         l.firstOrNull { it.viewIdResourceName?.endsWith(":id/send") == true }
             ?: l.firstOrNull { SEND.matches(it.contentDescription?.toString() ?: "") }
+    }
+
+    /** Kisi app ki share list mein naam dhoondho, chuno, Send dabao. Ek hi pakka naam mile tabhi. */
+    fun shareTo(pkg: String, name: String, latin: (String) -> String, done: (Boolean) -> Unit) {
+        val no = { ok: Boolean, next: () -> Unit -> if (ok) next() else done(false) }
+        wait(pkg, 2000, 14, { a -> no(a) {
+            main.postDelayed({
+                val box = all(rootInActiveWindow).firstOrNull { it.isEditable }
+                val b = Bundle(); b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name)
+                if (box == null || !box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) done(false)
+                else wait(pkg, 2500, 8, { p -> no(p) { sendIn(pkg, done) } }) { l ->
+                    val m = l.filter { !it.isEditable && it.isVisibleToUser && it.text != null }.groupBy { latin(it.text.toString()) }
+                    val hit = m.keys.filter { Match.score(latin(name), it) >= 0.9 }
+                    if (hit.size == 1) m.getValue(hit[0])[0] else null
+                }
+            }, 900)
+        } }) { l -> l.firstOrNull { it.isEditable } }
     }
 
     private fun money(): Boolean {

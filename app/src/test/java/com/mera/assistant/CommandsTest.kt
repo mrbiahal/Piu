@@ -34,6 +34,12 @@ class CommandsTest {
         ok("reply karo ki main aa raha hu", "reply", "main aa raha hu"); ok("reply karo", "reply"); ok("जवाब दो कि ठीक है", "reply", "ठीक है")
         ok("home jao", "key", "home"); ok("peeche jao", "key", "back"); ok("screenshot lo", "key", "screenshot"); ok("neeche jao", "scroll", "down")
         ok("Subscribe par click karo", "tap", "subscribe"); ok("send dabao", "tap", "send"); ok("type hello bhai", "type", "hello bhai")
+        for (s in listOf("Lock my phone", "phone lock karo", "mera phone lock kar do", "फोन लॉक करो", "लॉक माय फोन")) ok(s, "key", "lock")
+        ok("Instagram kholkar Rahul ko message karo ki hi bhai", "message_app", "rahul", "hi bhai")
+        ok("Telegram par Priya ko message bhejo ki kal milte hain", "message_app", "priya", "kal milte hain")
+        ok("WhatsApp kholo aur Rahul ko message karo ki main late hu", "whatsapp", "rahul", "main late hu")
+        ok("इंस्टाग्राम पर राहुल को मैसेज करो कि हेलो", "message_app", "राहुल", "हेलो")
+        assertEquals("instagram", Commands.parse("Instagram kholkar Rahul ko message karo ki hi")!!.app)
         // Ye AI ke paas jane chahiye
         ok("Bharat ki rajdhani kya hai", null); ok("train ka time kya hai", null); ok("alarm lagao", null); ok("kya haal hai", null)
     }

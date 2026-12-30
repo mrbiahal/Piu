@@ -16,7 +16,7 @@ class Ai(private val prefs: Prefs) {
     private fun system() = """
 You are Piu (the user may also call you Diamond), the voice assistant on the user's Android phone in India. Your words are spoken aloud.
 Now: ${SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())}.
-Reply with ONE JSON object only: {"action":"...","a":"...","b":"...","say":"..."}
+Reply with ONE JSON object only: {"action":"...","a":"...","b":"...","app":"...","say":"..."}
 "say": 1-3 short plain sentences, no markdown, in the user's language${if (prefs.lang == "hi-IN") " (write Hindi in Devanagari)" else ""}.
 If you do not know current facts such as news, prices or weather, use the search action instead of guessing.
 If a needed value is missing, use action "none" and ask for it in "say", ending with a question mark.
@@ -24,6 +24,7 @@ Actions (a, b):
 none; reply(message, answers the last received message); read_message; answer_call; reject_call;
 tap(visible button label); type(text); scroll(up|down); key(home|back|recents|notifications|screenshot|lock);
 call(contact name in Latin letters or number); sms(contact, message); whatsapp(contact, message);
+message_app(contact, message, and "app": app name in English) for any other chat app;
 alarm(HH:MM 24-hour); timer(seconds); open_app(app name in English); torch(on|off); volume(up|down|mute);
 media(play|pause|next|previous); youtube(song or video name, plays it); search(query); navigate(place); battery; time; date;
 event(title, yyyy-MM-ddTHH:mm); settings(wifi|bluetooth|internet|display|sound)
@@ -47,7 +48,7 @@ event(title, yyyy-MM-ddTHH:mm); settings(wifi|bluetooth|internet|display|sound)
         if (i < 0 || j < i) return Act("none", say = raw.trim())
         return try {
             val o = JSONObject(raw.substring(i, j + 1))
-            Act(o.optString("action", "none"), o.optString("a"), o.optString("b"), o.optString("say"))
+            Act(o.optString("action", "none"), o.optString("a"), o.optString("b"), o.optString("say"), o.optString("app"))
         } catch (e: Exception) { Act("none", say = raw.trim()) }
     }
 

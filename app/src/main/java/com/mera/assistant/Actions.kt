@@ -115,6 +115,7 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
                 am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k))
                 return ""
             }
+            "message_app" -> return messageApp(x)
             "youtube" -> return play(x.a)
             "reply" -> return MessageListener.last?.let { reply(it, x.a) } ?: t("कोई नया मैसेज नहीं है।", "There is no recent message.")
             "read_message" -> return MessageListener.last?.let { announce(it) } ?: t("कोई नया मैसेज नहीं है।", "There is no recent message.")
@@ -208,7 +209,7 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
         view("https://wa.me/$n?text=" + Uri.encode(s))
         val hand = t("मैसेज तैयार है, भेजें दबा दीजिए।", "The message is ready, tap send.")
         val ts = TouchService.me ?: return hand
-        ts.sendWhatsApp { ok -> later(if (ok) t("भेज दिया।", "Sent.") else hand) }
+        ts.sendIn("com.whatsapp") { ok -> later(if (ok) t("भेज दिया।", "Sent.") else hand) }
         return ""
     }
 
@@ -232,16 +233,41 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
         return ""
     }
 
-    private fun openApp(q: String): String {
+    /** App ka naam aur package */
+    private fun findApp(q: String): Pair<String, String>? {
         val pm = c.packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         val byName = apps.groupBy { latin.transliterate(it.loadLabel(pm).toString()) }
-        val name = Match.best(latin.transliterate(q), byName.keys).minByOrNull { it.length }
-            ?: return t("$q ऐप नहीं मिला।", "I could not find $q.")
-        val pkg = byName.getValue(name)[0].activityInfo.packageName
-        go(pm.getLaunchIntentForPackage(pkg) ?: return t("$q नहीं खुला।", "$q did not open."))
+        val name = Match.best(latin.transliterate(q), byName.keys).minByOrNull { it.length } ?: return null
+        return name to byName.getValue(name)[0].activityInfo.packageName
+    }
+
+    private fun openApp(q: String): String {
+        val (name, pkg) = findApp(q) ?: return t("$q ऐप नहीं मिला।", "I could not find $q.")
+        go(c.packageManager.getLaunchIntentForPackage(pkg) ?: return t("$q नहीं खुला।", "$q did not open."))
         return t("$name खुल रहा है।", "Opening $name.")
     }
+
+    private fun messageApp(x: Act): String {
+        val (app, pkg) = findApp(x.app) ?: return t("${x.app} ऐप नहीं मिला।", "I could not find ${x.app}.")
+        if (pkg.startsWith("com.whatsapp")) return contact(x.copy(name = "whatsapp"))
+        val ts = touchOrNull() ?: return t("पहले ऐप में बटन 5 से स्क्रीन कंट्रोल चालू कीजिए।", "Turn on screen control with button 5 first.")
+        if (ts.isMoney(pkg) || ts.isMoney(app)) return why("money")
+        if (x.b.isBlank()) { pending = { messageApp(x.copy(b = it)) }; return t("${x.a} को क्या लिखूं?", "What should I say to ${x.a}?") }
+        return confirm(t("$app पर ${x.a} को भेजूं: ${x.b}?", "Send to ${x.a} on $app: ${x.b}?")) {
+            try {
+                go(Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(pkg).putExtra(Intent.EXTRA_TEXT, x.b))
+                ts.shareTo(pkg, latin.transliterate(x.a), { s -> latin.transliterate(s) }) { ok ->
+                    later(if (ok) t("भेज दिया।", "Sent.") else t("नाम पक्का नहीं मिला। स्क्रीन पर चुनकर भेज दीजिए।", "I was not sure of the name. Please pick it on screen and send."))
+                }
+                ""
+            } catch (e: android.content.ActivityNotFoundException) {
+                openApp(x.app); t("$app सीधे मैसेज नहीं लेता, ऐप खोल दिया है।", "$app does not accept messages directly, so I opened it.")
+            }
+        }
+    }
+
+    private fun touchOrNull() = TouchService.me
 
     private fun view(u: String) = go(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
     private fun go(i: Intent) = c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
