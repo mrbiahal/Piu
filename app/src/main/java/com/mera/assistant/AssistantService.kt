@@ -59,13 +59,7 @@ class AssistantService : Service() {
     private var stt: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    private var skin = -1; private var made: Overlay? = null
-    /** Rang badla ho to nayi shakal */
-    private val ui: Overlay get() {
-        made?.let { if (skin == prefs.theme) return it else it.hide() }
-        skin = prefs.theme; Look.use(skin); return newUi().also { made = it }
-    }
-    private fun newUi() = Overlay(this, object : OverlayEvents {
+    private val ui by lazy { Overlay(this, object : OverlayEvents {
         override fun typed(s: String) = said(s)
         override fun typing() { if (!sos) { halt(); live = false } }
         override fun mic() { halt(); listen() }
@@ -73,7 +67,7 @@ class AssistantService : Service() {
         override fun screen() { halt(); this@AssistantService.screen(true) }
         override fun close() = shut()
         override fun tap() { if (sos || oldAlarm >= 0) shut() }
-    })
+    }) }
     private var live = false      // lagatar baat: har jawab ke baad phir suno
     private var parts = 0         // abhi kitne vaakya bolne baaki hain
     private var streaming = false
@@ -87,7 +81,7 @@ class AssistantService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        prefs = Prefs(this); Look.use(prefs.theme); ai = Ai(prefs); actions = Actions(this) { if (busy) Bus.log("Piu: $it") else { busy = true; stopWake(); speak(it) } }; me = this
+        prefs = Prefs(this); ai = Ai(prefs); actions = Actions(this) { if (busy) Bus.log("Piu: $it") else { busy = true; stopWake(); speak(it) } }; me = this
         channel(this)
         tts = TextToSpeech(this) { s -> ttsReady = s == TextToSpeech.SUCCESS }
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

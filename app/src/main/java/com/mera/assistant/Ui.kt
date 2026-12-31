@@ -49,16 +49,9 @@ import kotlin.math.sqrt
 
 object Look {
     val BG = Color.parseColor("#131314"); val CARD = Color.parseColor("#1E1F20")
-    var A = 0; private set
-    var B = 0; private set
-    var C = 0; private set
-    fun use(theme: Int) {
-        val c = if (theme == 1) listOf("#4285F4", "#9B72CB", "#D96570") else listOf("#FF5E00", "#FF8F1F", "#FFC247")
-        A = Color.parseColor(c[0]); B = Color.parseColor(c[1]); C = Color.parseColor(c[2])
-    }
-    init { use(0) }
+    val BLUE = Color.parseColor("#4285F4"); val PURPLE = Color.parseColor("#9B72CB"); val CORAL = Color.parseColor("#D96570")
     val TEXT = Color.parseColor("#E3E3E3"); val HINT = Color.parseColor("#8E918F")
-    val RING get() = intArrayOf(A, B, C, B, A)
+    val RING = intArrayOf(BLUE, PURPLE, CORAL, PURPLE, BLUE)
     private var face: Typeface? = null
     fun font(c: Context): Typeface = face ?: (try {
         Typeface.Builder(c.assets, "jakarta.ttf").setFontVariationSettings("'wght' 500").build()
@@ -113,29 +106,22 @@ class EdgeGlow(c: Context) : Moving(c) {
     }
 }
 
-/** Logo wali Piu, chamakte ghere mein. Halke se saans leti hai; sochte waqt ghera tez ghoomta hai. */
-class Face(c: Context, a: AttributeSet? = null) : Moving(c, a) {
+/** Piu ka apna nishaan: heera. Sochte waqt ghoomta aur dhadakta hai. */
+class Gem(c: Context, a: AttributeSet? = null) : Moving(c, a) {
     var thinking = false; set(v) { field = v; invalidate() }
-    private val big = a?.getAttributeBooleanValue(null, "big", false) == true
-    private val pic = c.getDrawable(if (big) R.drawable.piu_full else R.drawable.piu_face)!!
-    private var ring: SweepGradient? = null
-    private val m = Matrix(); private val clip = Path()
+    private val top = Path(); private val low = Path()
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        ring = SweepGradient(w / 2f, h / 2f, Look.RING, null)
-        clip.reset(); clip.addCircle(w / 2f, h / 2f, radius(), Path.Direction.CW)
+        fun p(path: Path, vararg xy: Float) { path.reset(); for (i in xy.indices step 2) if (i == 0) path.moveTo(xy[0] * w, xy[1] * h) else path.lineTo(xy[i] * w, xy[i + 1] * h); path.close() }
+        p(top, .28f, .16f, .72f, .16f, .94f, .42f, .06f, .42f); p(low, .06f, .42f, .94f, .42f, .5f, .92f)
+        paint.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(Look.BLUE, Look.PURPLE, Look.CORAL), null, Shader.TileMode.CLAMP)
     }
-    private fun radius() = min(width, height) / 2f - (if (big) 18 else 3) * dp
     override fun paintFrame(k: Canvas, dt: Float) {
-        val cx = width / 2f; val cy = height / 2f; val r = radius()
-        val beat = sin(Look.phase(if (thinking) 900L else 3600L) * 2 * PI.toFloat())
-        ring?.let { m.setRotate(Look.phase(if (thinking) 1100L else 5000L) * 360, cx, cy); it.setLocalMatrix(m); paint.shader = it }
-        paint.style = Paint.Style.STROKE
-        if (big) for (n in 1..8) { paint.strokeWidth = n * 4 * dp; paint.alpha = 16 + (beat * 5).toInt(); k.drawCircle(cx, cy, r, paint) }
-        k.save(); k.clipPath(clip); k.drawColor(Color.BLACK)
-        val s = 1f + 0.015f * beat; val y = if (big) beat * 3 * dp else 0f
-        k.translate(0f, y); k.scale(s, s, cx, cy)
-        pic.setBounds((cx - r).toInt(), (cy - r).toInt(), (cx + r).toInt(), (cy + r).toInt()); pic.draw(k); k.restore()
-        paint.strokeWidth = (if (big) 3f else 1.8f) * dp; paint.alpha = 255; k.drawCircle(cx, cy, r, paint)
+        k.save()
+        if (thinking) {
+            k.rotate(Look.phase(1600) * 360, width / 2f, height / 2f)
+            val s = 0.88f + 0.12f * sin(Look.phase(800) * 2 * PI.toFloat()); k.scale(s, s, width / 2f, height / 2f)
+        }
+        paint.alpha = 255; k.drawPath(top, paint); paint.alpha = 185; k.drawPath(low, paint); k.restore()
     }
 }
 
@@ -144,7 +130,7 @@ class Bars(c: Context) : Moving(c) {
     var level = 0f
     var talking = false; set(v) { field = v; invalidate() }
     private val s = List(4) { Spring(0.1f) }
-    private val colors = intArrayOf(Look.A, Look.B, Look.C, Look.B)
+    private val colors = intArrayOf(Look.BLUE, Look.PURPLE, Look.CORAL, Look.PURPLE)
     private val shape = floatArrayOf(.65f, 1f, .85f, .55f); private val r = RectF()
     override fun paintFrame(k: Canvas, dt: Float) {
         val t = SystemClock.uptimeMillis() / 1000f
@@ -164,7 +150,7 @@ class Bars(c: Context) : Moving(c) {
 /** Chamakta gola: home screen aur mic button */
 class Orb(c: Context, a: AttributeSet? = null) : Moving(c, a) {
     var live = false; set(v) { field = v; invalidate() }
-    private val colors = intArrayOf(Look.A, Look.B, Look.C)
+    private val colors = intArrayOf(Look.BLUE, Look.PURPLE, Look.CORAL)
     private val blobs = arrayOfNulls<RadialGradient>(3)
     private val mic = c.getDrawable(R.drawable.ic_mic)!!.mutate().also { it.setTint(Color.WHITE) }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
@@ -259,7 +245,7 @@ interface OverlayEvents { fun typed(s: String); fun typing(); fun mic(); fun liv
 /** Kisi bhi app ke upar tairta panel */
 @SuppressLint("ClickableViewAccessibility")
 class Overlay(private val c: Context, private val on: OverlayEvents) {
-    private class Parts(val edge: EdgeGlow, val root: FrameLayout, val sheet: Sheet, val gem: Face, val bars: Bars, val you: TextView,
+    private class Parts(val edge: EdgeGlow, val root: FrameLayout, val sheet: Sheet, val gem: Gem, val bars: Bars, val you: TextView,
                         val answer: WordText, val scroll: Tall, val box: EditText, val orb: Orb, val lp: WindowManager.LayoutParams)
     private var p: Parts? = null
     private val wm = c.getSystemService(WindowManager::class.java)
@@ -290,10 +276,10 @@ class Overlay(private val c: Context, private val on: OverlayEvents) {
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
         val sheet = Sheet(c); sheet.setPadding(d(18), d(14), d(18), d(14))
 
-        val gem = Face(c); val bars = Bars(c)
+        val gem = Gem(c); val bars = Bars(c)
         val x = text(TextView(c), 20f, Look.HINT); x.text = "✕"; x.gravity = Gravity.CENTER; x.contentDescription = "Band karein"; x.setOnClickListener { on.close() }
         val head = LinearLayout(c); head.gravity = Gravity.CENTER_VERTICAL
-        head.addView(gem, lp(d(44), d(44)))
+        head.addView(gem, lp(d(28), d(28)))
         head.addView(bars, lp(0, d(40), 1f).also { it.marginStart = d(16) }); head.addView(x, lp(d(48), d(48)))
         sheet.addView(head)
 
