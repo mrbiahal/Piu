@@ -3,7 +3,7 @@
 Android 10+ ke liye Hindi/English voice assistant. "Hello / Hey / Hi" + "Piu" ya "Diamond" bolkar jagayein.
 
 ## APK
-Har push par **Actions** tab mein APK banti hai: sabse upar wali hari build kholein, neeche **Artifacts** se `Piu-APK-...` (koi bhi ek) download karein, zip kholein, `app-debug.apk` install karein. APK sirf isi repo se lein.
+Har push par **Actions** tab mein APK banti hai: sabse upar wali hari build kholein, neeche **Artifacts** se `Piu-APK` download karein, zip kholein, `app-debug.apk` install karein. APK sirf isi repo se lein.
 Computer par: `bash get-model.sh`, phir folder Android Studio mein kholein.
 
 ## Setup
