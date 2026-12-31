@@ -44,7 +44,7 @@ Mic ka hara nishaan koi app chhupa nahi sakti; bina nishaan ke sunna sirf phone 
 - **Emergency:** "madad karo" ke 12 second baad app mein likhe numbers ko location SMS jata hai aur pehle number par call lagti hai. Rokne ke liye "nahi" bolein ya panel par tap karein. Network, SMS balance aur location par nirbhar hai, isliye ise 112 ka badal na samjhein. Jinke number daalein unhe pehle bata dein aur ek baar test karein.
 - Busy jawab sirf app mein likhe naamon ko, har busy mode mein ek hi baar jata hai.
 - "Yaad rakhna" wali baatein phone mein rehti hain, AI ko nahi jati. Password phir bhi na rakhwayein.
-- "Screen samjhao" bolne par us screen ka text AI (Gemini/Claude) ko jata hai. "Screen padho" mein nahi jata.
+- "Screen samjhao" ya "iske baare mein batao" bolne par us screen ki tasveer aur text AI (Gemini/Claude) ko jata hai. "Screen padho" mein nahi jata.
 - Mausam ke liye lagbhag 10 km tak ki mota-moti location open-meteo.com ko jati hai.
 
 ## Seemayein

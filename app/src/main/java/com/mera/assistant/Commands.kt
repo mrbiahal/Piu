@@ -65,7 +65,8 @@ object Commands {
         if (Regex("^(?:thoda |थोड़ा )?(?:dheere|dhire|धीरे) (?:bolo|बोलो)$").matches(t)) return Act("speed", "down")
         if (Regex("^(?:thoda |थोड़ा )?(?:tez|jaldi|तेज|तेज़|जल्दी) (?:bolo|बोलो)$").matches(t)) return Act("speed", "up")
         if (Regex("^(?:screen|स्क्रीन) (?:padho|padh do|पढ़ो|पढ़ दो)$|^(?:screen|स्क्रीन) (?:par|pe|पर|पे) (?:kya|क्या) (?:likha |लिखा )?(?:hai|है)$|^read (?:the )?screen$").matches(t)) return Act("screen", "read")
-        if (Regex("^(?:(?:ye |is |ये |इस )?(?:screen|स्क्रीन)(?: ko| को)? (?:samjhao|samjha do|समझाओ|समझा दो))$|^explain (?:the |this )?screen$").matches(t)) return Act("screen", "explain")
+        if (Regex("^(?:iske|is ke|इसके|इस के) (?:baare|bare|बारे) (?:mein|me|में) (?:batao|bata do|bataiye|samjhao|बताओ|बता दो|बताइए|समझाओ)$|^(?:ye|yeh|ये|यह) (?:kya|क्या) (?:hai|है)$|^what is this$|^tell me about this$").matches(t)) return Act("screen", "explain")
+        if (Regex("^(?:(?:ye |is |ये |इस )?(?:screen|स्क्रीन)(?: par| पर)? (?:kya|क्या) (?:likha |लिखा )?(?:hai|है) (?:samjhao|समझाओ))$|^(?:(?:ye |is |ये |इस )?(?:screen|स्क्रीन)(?: ko| को)? (?:samjhao|samjha do|समझाओ|समझा दो))$|^explain (?:the |this )?screen$").matches(t)) return Act("screen", "explain")
 
         if (Regex("^(?:call|phone|कॉल|फोन|फ़ोन) (?:uthao|utha lo|receive karo|pick karo|उठाओ|उठा लो|रिसीव करो)$|^answer(?: the)? call$").matches(t)) return Act("answer_call")
         if (Regex("^(?:call|phone|कॉल|फोन|फ़ोन) (?:kaato|kato|kaat do|kat do|cut karo|cut kar do|reject karo|काटो|काट दो|कट करो|रिजेक्ट करो)$|^reject(?: the)? call$").matches(t)) return Act("reject_call")

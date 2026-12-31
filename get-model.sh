@@ -10,3 +10,6 @@ unzip -q "$T/m.zip" -d "$T"
 rm -rf "$D"; mkdir -p "$(dirname "$D")"
 mv "$T/$M" "$D"
 echo "$M" > "$D/uuid"
+# Font: Plus Jakarta Sans (OFL). Na mile to phone ka apna font chalega.
+curl -fsL --retry 2 -o app/src/main/assets/jakarta.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf" || rm -f app/src/main/assets/jakarta.ttf
+ls -l app/src/main/assets

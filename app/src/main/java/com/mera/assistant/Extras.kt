@@ -65,3 +65,20 @@ object Recall {
             .filter { it.second >= 0.99 }.lastOrNull()?.first
     }
 }
+
+/** Aate hue jawab ko vaakyon mein todta hai, taaki pehla vaakya bante hi bola ja sake */
+class Splitter {
+    val all = StringBuilder(); private var done = 0
+    /** null = abhi pata nahi, true = phone ka kaam (JSON), false = seedha jawab */
+    val action: Boolean? get() = all.trimStart().firstOrNull()?.let { it == '{' || it == '`' }
+    fun add(s: String): List<String> {
+        all.append(s); val out = ArrayList<String>()
+        for (m in END.findAll(all, done).toList()) {
+            val end = m.range.last + 1; val t = all.substring(done, end).trim()
+            if (t.length >= 8) { out.add(t); done = end }
+        }
+        return out
+    }
+    fun end(): List<String> { val t = all.substring(done).trim(); done = all.length; return if (t.isEmpty()) emptyList() else listOf(t) }
+    private companion object { val END = Regex("।|[.!?](?=\\s)|\\n+") }
+}

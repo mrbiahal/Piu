@@ -8,7 +8,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.PixelFormat
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -17,14 +16,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.view.Gravity
-import android.view.WindowManager
-import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.Model
@@ -39,18 +34,20 @@ class AssistantService : Service() {
     companion object {
         var me: AssistantService? = null
         const val LISTEN = "listen"
+        const val TEXT = "text"
         const val WAKE = "wake"
         const val STOP = "stop"
         const val CHANNEL = "assistant"
         fun send(c: Context, action: String) {
             c.startForegroundService(Intent(c, AssistantService::class.java).setAction(action))
         }
+        fun text(c: Context, s: String) { c.startForegroundService(Intent(c, AssistantService::class.java).setAction(TEXT).putExtra("text", s)) }
         fun channel(c: Context) = c.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "Assistant", NotificationManager.IMPORTANCE_LOW))
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private val pool = Executors.newSingleThreadExecutor()
+    private val pool = Executors.newFixedThreadPool(3)
     private lateinit var prefs: Prefs
     private lateinit var ai: Ai
     private lateinit var actions: Actions
@@ -62,7 +59,18 @@ class AssistantService : Service() {
     private var stt: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    private var panel: TextView? = null
+    private val ui by lazy { Overlay(this, object : OverlayEvents {
+        override fun typed(s: String) = said(s)
+        override fun typing() { if (!sos) { halt(); live = false } }
+        override fun mic() { halt(); listen() }
+        override fun live() { halt(); live = true; listen() }
+        override fun screen() { halt(); this@AssistantService.screen(true) }
+        override fun close() = shut()
+        override fun tap() { if (sos || oldAlarm >= 0) shut() }
+    }) }
+    private var live = false      // lagatar baat: har jawab ke baad phir suno
+    private var parts = 0         // abhi kitne vaakya bolne baaki hain
+    private var streaming = false
 
     private var busy = false      // user se baat chal rahi hai
     private var dead = false
@@ -83,7 +91,7 @@ class AssistantService : Service() {
         })
     }
 
-    private fun finished(id: String?) { main.post { if (id == turn.toString()) speechOver() } }
+    private fun finished(id: String?) { main.post { if (id?.substringBefore(":") == turn.toString() && --parts <= 0 && !streaming) speechOver() } }
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         try {
@@ -100,12 +108,18 @@ class AssistantService : Service() {
             Bus.status("Mic ki permission dein, phir app se chalu karein"); stopSelf(); return START_NOT_STICKY
         }
         when (i?.action) {
-            LISTEN -> { stopFind(); turn++; tts?.stop(); actions.clearPending(); listen() }
+            LISTEN -> { stopFind(); halt(); live = false; actions.clearPending(); listen() }
+            TEXT -> { stopFind(); actions.clearPending(); said(i.getStringExtra("text") ?: "") }
             STOP -> { prefs.wake = false; stopSelf() }
             else -> if (!busy) startWake()
         }
         return START_NOT_STICKY
     }
+
+    /** Jo bhi chal raha hai (sunna, sochna, bolna) roko */
+    private fun halt() { turn++; streaming = false; parts = 0; afterSpeech = null; tts?.stop(); stt?.destroy(); stt = null; stopWake(); busy = true }
+    private fun said(s: String) { halt(); if (s.isBlank()) idle() else { quiet(); heard(s) } }
+    private fun shut() { stopSos(); halt(); live = false; actions.clearPending(); idle() }
 
     private fun first() = prefs.phrase.substringBefore(",").split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
 
@@ -125,37 +139,50 @@ class AssistantService : Service() {
     private fun startWake() {
         stopWake()
         if (!prefs.wake) { Bus.status("Taiyaar"); stopSelf(); return }
-        val m = model
-        if (m == null) {
-            if (loading) return
-            loading = true; Bus.status("Wake word taiyaar ho raha hai...")
-            StorageService.unpack(this, "model", "model",
-                { loaded -> loading = false; if (dead) loaded.close() else { model = loaded; if (!busy) startWake() } },
-                { e -> loading = false; Bus.status("Wake word model nahi mila: ${e.message}") })
-            return
+        if (model == null) { Bus.status("Wake word taiyaar ho raha hai..."); load(); return }
+        val phrases = Wake.expand(prefs.phrase)
+        val ok = hear(phrases + Wake.morning.drop(1)) { said ->
+            if (busy) false
+            else if (Wake.hit(said, Wake.morning.drop(1))) { turn++; busy = true; stopWake(); quiet(); heard("good morning"); true }
+            else if (Wake.hit(said, phrases)) { turn++; live = false; listen(); true } else false
         }
+        if (ok) Bus.status("\"${first()}\" boliye") else retryWake()
+    }
+
+    private fun load() {
+        if (loading || model != null) return
+        loading = true
+        StorageService.unpack(this, "model", "model",
+            { m -> loading = false; if (dead) m.close() else { model = m; if (!busy) startWake() } },
+            { e -> loading = false; Bus.status("Wake word model nahi mila: ${e.message}") })
+    }
+
+    /** Piu bol rahi ho tab bhi "stop" ya "Hello Piu" sune (barge-in) */
+    private fun barge() {
+        val my = turn; if (model == null) return
+        val phrases = Wake.expand(prefs.phrase)
+        hear(phrases + listOf("stop", "okay stop")) { said ->
+            if (my != turn) false else if (Wake.hit(said, phrases)) { halt(); listen(); true } else if (Wake.hit(said, listOf("stop"))) { shut(); true } else false
+        }
+    }
+
+    private fun hear(list: List<String>, hit: (String) -> Boolean): Boolean {
+        stopWake()
+        val m = model ?: return false
         try {
-            val phrases = Wake.expand(prefs.phrase)
-            val words = JSONArray(); (phrases + Wake.morning.drop(1)).forEach { words.put(it) }; words.put("[unk]")
-            val r = Recognizer(m, 16000f, words.toString())
-            wakeRec = r
-            val mic = SpeechService(r, 16000f)
-            wakeMic = mic
+            val words = JSONArray(); list.forEach { words.put(it) }; words.put("[unk]")
+            val r = Recognizer(m, 16000f, words.toString()); wakeRec = r
+            val mic = SpeechService(r, 16000f); wakeMic = mic
             mic.startListening(object : org.vosk.android.RecognitionListener {
-                private fun check(json: String?, k: String) {
-                    if (wakeMic !== mic || busy || json == null) return
-                    val said = JSONObject(json).optString(k)
-                    if (Wake.hit(said, Wake.morning.drop(1))) { turn++; busy = true; stopWake(); quiet(); heard("good morning") }
-                    else if (Wake.hit(said, phrases)) { turn++; listen() }
-                }
+                private fun check(json: String?, k: String) { if (wakeMic === mic && json != null) hit(JSONObject(json).optString(k)) }
                 override fun onPartialResult(h: String?) = check(h, "partial")
                 override fun onResult(h: String?) = check(h, "text")
                 override fun onFinalResult(h: String?) {}
-                override fun onError(e: Exception?) { if (wakeMic === mic) retryWake() }
+                override fun onError(e: Exception?) { if (wakeMic === mic && !busy) retryWake() }
                 override fun onTimeout() {}
             })
-            Bus.status("\"${first()}\" boliye")
-        } catch (e: Exception) { stopWake(); retryWake() }
+            return true
+        } catch (e: Exception) { stopWake(); return false }
     }
 
     /** Mic kisi aur app ke paas ho to thodi der mein phir koshish */
@@ -263,20 +290,20 @@ class AssistantService : Service() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             speak("Is phone mein Google speech service nahi mili. Google app install ya enable karein."); return
         }
-        show("Boliye...")
+        load(); Bus.status("Boliye..."); ui.listening(live)
         val s = SpeechRecognizer.createSpeechRecognizer(this)
         stt = s
         s.setRecognitionListener(object : android.speech.RecognitionListener {
             override fun onResults(b: Bundle?) {
                 if (my != turn) return
                 val t = first(b)
-                if (t.isNullOrBlank()) idle() else heard(t)
+                if (t.isNullOrBlank()) { live = false; idle() } else heard(t)
             }
-            override fun onPartialResults(b: Bundle?) { if (my == turn) first(b)?.ifBlank { null }?.let { show(it) } }
+            override fun onPartialResults(b: Bundle?) { if (my == turn) first(b)?.ifBlank { null }?.let { Bus.status(it); ui.user(it) } }
             override fun onError(code: Int) {
                 if (my != turn) return
                 when (code) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> idle()
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> { live = false; idle() }
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> speak("Internet nahi chal raha.")
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> speak("Google app ko mic ki permission dein.")
                     // Google ne abhi mic chhoda na ho to ek baar aur
@@ -288,7 +315,7 @@ class AssistantService : Service() {
             }
             override fun onReadyForSpeech(b: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(v: Float) {}
+            override fun onRmsChanged(v: Float) { if (my == turn) ui.level(v) }
             override fun onBufferReceived(b: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(t: Int, b: Bundle?) {}
@@ -296,7 +323,8 @@ class AssistantService : Service() {
         s.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, prefs.lang)
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L))
     }
 
     private fun first(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -304,14 +332,14 @@ class AssistantService : Service() {
     // ---------- Samajhna aur karna ----------
 
     private fun heard(text: String) {
-        Bus.log("Aap: $text"); show(text)
+        Bus.log("Aap: $text"); Bus.status(text); ui.user(text)
         val local = Commands.parse(text)
         if (sos) {
             // "haan" (rokna hai), "nahi", "cancel", "ruko": sab ka matlab rokna
             if (Commands.yes(text) != null || local?.name == "stop") { stopSos(); speak(if (prefs.lang == "hi-IN") "ठीक है, रोक दिया।" else "Okay, stopped.") } else idle()
             return
         }
-        if (local?.name == "stop") { actions.clearPending(); idle(); return }
+        if (local?.name == "stop") { shut(); return }
         if (actions.hasPending()) actions.resolvePending(text)?.let { speak(it); return }
         when (local?.name) {
             "emergency" -> { startSos(); return }
@@ -321,23 +349,54 @@ class AssistantService : Service() {
         }
         if (local != null) { speak(actions.run(local)); return }
         (actions.routine(text) ?: actions.recall(text))?.let { speak(it); return }
-        if (prefs.key.isEmpty()) { speak("Iske liye app mein AI key daalein."); return }
-        show("Ek second...")
-        val my = turn
+        if (prefs.key.isEmpty()) { speak(noKey()); return }
+        think()
+        stream({ alive, on -> ai.ask(text, alive, on) }) { a ->
+            if (a.name in SLOW) slow { actions.run(a) } else speak(actions.run(a))
+        }
+    }
+
+    private fun noKey() = if (prefs.lang == "hi-IN") "इसके लिए ऐप की सेटिंग में AI key डालनी होगी।" else "Add an AI key in the app settings for this."
+    private fun think() { Bus.status("Ek second..."); ui.thinking() }
+
+    /** AI ka jawab aate-aate dikhao aur bolo. Phone ka kaam nikle to act() ko do. */
+    private fun stream(call: (() -> Boolean, (String) -> Unit) -> Act, act: (Act) -> Unit) {
+        val my = ++turn; val cut = Splitter(); parts = 0; streaming = true
+        val got = { s: String -> main.post { if (my == turn) {
+            val ready = cut.add(s)
+            if (cut.action == false) { ui.answer(cut.all.toString().trim()); ready.forEach { say(it) } }
+        } }; Unit }
         pool.execute {
-            val r = try { Result.success(ai.ask(text)) } catch (e: Exception) { Result.failure(e) }
-            main.post {
-                if (my == turn) r.fold({ if (it.name in SLOW) slow { actions.run(it) } else speak(actions.run(it)) }, {
-                    Bus.log(it.message ?: "AI error"); speak("AI se jawab nahi mila.")
-                })
-            }
+            val r = try { Result.success(call({ my == turn }, got)) } catch (e: Exception) { Result.failure(e) }
+            main.post { if (my == turn) {
+                streaming = false
+                val a = r.getOrNull()
+                if (a != null && a.name != "none") { parts = 0; act(a) }
+                else if (a != null && cut.action == false) {
+                    val full = cut.all.toString().trim(); Bus.log("Piu: $full"); Bus.status(full); ui.answer(full)
+                    cut.end().forEach { say(it) }; after(full); if (parts <= 0) wait(full)
+                } else if (a != null) speak(actions.run(a))
+                else if (cut.action == false && cut.all.isNotBlank()) { after(""); if (parts <= 0) speechOver() }
+                else { val e = r.exceptionOrNull(); Bus.log(e?.message ?: "AI error"); speak(why(e)) }
+            } }
+        }
+    }
+
+    private fun why(e: Throwable?): String {
+        val hi = prefs.lang == "hi-IN"
+        return when ((e as? AiError)?.code) {
+            400, 401, 403 -> if (hi) "AI key सही नहीं लग रही। सेटिंग में जांच लीजिए।" else "The AI key does not look right. Check it in settings."
+            404 -> if (hi) "ये AI मॉडल नहीं मिला। सेटिंग में मॉडल का नाम खाली कर दीजिए।" else "That AI model was not found. Clear the model name in settings."
+            429 -> if (hi) "AI की फ्री लिमिट अभी पूरी हो गई है। थोड़ी देर बाद कोशिश कीजिए।" else "The AI limit is used up for now. Try again later."
+            null -> if (hi) "AI तक पहुंच नहीं हो पाई। इंटरनेट देख लीजिए।" else "I could not reach the AI. Check the internet."
+            else -> if (hi) "AI अभी व्यस्त है। फिर से कोशिश कीजिए।" else "The AI is busy. Please try again."
         }
     }
 
     private val SLOW = setOf("morning", "weather")
 
     private fun slow(f: () -> String) {
-        show("Ek second..."); val my = turn
+        think(); val my = turn
         pool.execute { val r = f(); main.post { if (my == turn) speak(r) } }
     }
 
@@ -345,26 +404,46 @@ class AssistantService : Service() {
         val hi = prefs.lang == "hi-IN"
         val ts = TouchService.me ?: return speak(actions.noTouch())
         val s = ts.read() ?: return speak(if (hi) "पैसे वाले ऐप और पासवर्ड वाली स्क्रीन नहीं पढ़ी जाती।" else "I do not read payment or password screens.")
-        if (s.isBlank()) return speak(if (hi) "स्क्रीन पर कुछ पढ़ने लायक नहीं मिला।" else "I found nothing to read on screen.")
+        if (s.isBlank() && !explain) return speak(if (hi) "स्क्रीन पर कुछ पढ़ने लायक नहीं मिला।" else "I found nothing to read on screen.")
         if (!explain) return speak(s.take(700))
-        if (prefs.key.isEmpty()) return speak("Iske liye app mein AI key daalein.")
-        slow { try { ai.explain(s.take(6000)) } catch (e: Exception) { Bus.log(e.message ?: "AI error"); "AI se jawab nahi mila." } }
+        if (prefs.key.isEmpty()) return speak(noKey())
+        // Panel hataakar screenshot, taaki Piu khud beech mein na aaye
+        ui.vanish(true); val my = turn
+        main.postDelayed({ if (my == turn) ts.shot { jpg -> if (my == turn) {
+            ui.vanish(false); think()
+            stream({ alive, on -> Act("none", say = ai.explain(s.take(6000), jpg, alive, on)) }) { idle() }
+        } else ui.vanish(false) } else ui.vanish(false) }, 250)
     }
 
     // ---------- Bolna ----------
 
     private fun speak(s: String) {
         if (s.isBlank()) { idle(); return }
-        Bus.log("Piu: $s"); show(s)
-        turn++
+        Bus.log("Piu: $s"); Bus.status(s); ui.answer(s)
+        turn++; streaming = false; parts = 0; tts?.stop()
+        after(s); say(s); if (parts <= 0) wait(s)
+    }
+
+    /** Bolne ke baad: sawaal ho ya lagatar baat ho to suno, warna thodi der dikhakar band */
+    private fun after(s: String) {
         val ask = s.trimEnd().endsWith("?")
-        afterSpeech = { if (ask) { turn++; listen() } else idle() }
-        val e = tts
-        if (e == null || !ttsReady) { val my = turn; main.postDelayed({ if (my == turn) speechOver() }, 2500); return }
+        afterSpeech = {
+            if (ask || (live && s.isNotEmpty())) { turn++; listen() }
+            else { ui.quiet(); if (!sos) loud(); val my = turn; main.postDelayed({ if (my == turn) idle() }, if (s.length > 120) 6000 else 3000) }
+        }
+        val my = turn
+        if (s.length > 60) main.postDelayed({ if (my == turn && afterSpeech != null) barge() }, 400)
+    }
+
+    /** Awaaz na ho to padhne ka samay do */
+    private fun wait(s: String) { val my = turn; main.postDelayed({ if (my == turn) speechOver() }, (1500L + s.length * 40).coerceAtMost(8000)) }
+
+    private fun say(s: String) {
+        val e = tts; if (e == null || !ttsReady) return
         val hindi = prefs.lang == "hi-IN" || s.any { it in '\u0900'..'\u097F' }
         e.setLanguage(if (hindi) Locale("hi", "IN") else Locale("en", "IN"))
         e.setSpeechRate(prefs.speed / 10f); e.setPitch(prefs.pitch / 10f)
-        if (e.speak(s, TextToSpeech.QUEUE_FLUSH, null, turn.toString()) != TextToSpeech.SUCCESS) speechOver()
+        if (e.speak(s, TextToSpeech.QUEUE_ADD, null, "$turn:${s.hashCode()}") == TextToSpeech.SUCCESS) parts++
     }
 
     private fun speechOver() { val f = afterSpeech; afterSpeech = null; f?.invoke() }
@@ -378,22 +457,8 @@ class AssistantService : Service() {
 
     // ---------- Neeche dikhne wala panel ----------
 
-    private fun show(s: String) {
-        Bus.status(s)
-        if (!Settings.canDrawOverlays(this)) return
-        panel?.let { it.text = s; return }
-        val d = resources.displayMetrics.density
-        val v = TextView(this)
-        v.text = s; v.textSize = 18f; v.setTextColor(getColor(R.color.text)); v.setBackgroundResource(R.drawable.card)
-        val p = (20 * d).toInt(); v.setPadding(p, p, p, p); v.maxLines = 8
-        v.setOnClickListener { stopSos(); turn++; tts?.stop(); actions.clearPending(); idle() }
-        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
-        lp.gravity = Gravity.BOTTOM; lp.y = (24 * d).toInt(); lp.horizontalMargin = 0.03f
-        try { getSystemService(WindowManager::class.java).addView(v, lp); panel = v } catch (e: Exception) { }
-    }
-
-    private fun hide() { panel?.let { getSystemService(WindowManager::class.java).removeView(it) }; panel = null }
+    private fun show(s: String) { Bus.status(s); ui.answer(s, false) }
+    private fun hide() = ui.hide()
 
     override fun onDestroy() {
         dead = true; me = null; loud(); turn++; stopFind(); ringBack()

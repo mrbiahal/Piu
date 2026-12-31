@@ -36,6 +36,17 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
         setContentView(R.layout.main)
         findViewById<View>(R.id.mic).setOnClickListener { withMic { AssistantService.send(this, AssistantService.LISTEN) } }
+        findViewById<View>(R.id.gear).setOnClickListener { page(true) }
+        findViewById<View>(R.id.back).setOnClickListener { page(false) }
+        findViewById<View>(R.id.todo).setOnClickListener { page(true) }
+        val chips = findViewById<android.widget.LinearLayout>(R.id.chips); val dp = resources.displayMetrics.density
+        for (s in listOf("Good morning", "Kesariya gaana chalao", "Aaj mausam kaisa hai", "10 minute ka timer lagao", "Torch jalao", "Mujhe ek chutkula sunao")) {
+            val v = TextView(this); v.text = s; v.textSize = 15f; v.setTextColor(Look.TEXT); v.setBackgroundResource(R.drawable.chip)
+            v.setPadding((18 * dp).toInt(), (14 * dp).toInt(), (18 * dp).toInt(), (14 * dp).toInt())
+            v.setOnClickListener { withMic { AssistantService.text(this, s) } }
+            chips.addView(v, android.widget.LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = (10 * dp).toInt() })
+        }
+        fonts(findViewById(android.R.id.content))
         findViewById<Switch>(R.id.wake).setOnClickListener {
             if (prefs.wake) AssistantService.send(this, AssistantService.STOP)
             else withMic { prefs.wake = true; AssistantService.send(this, AssistantService.WAKE) }
@@ -88,12 +99,26 @@ class MainActivity : Activity() {
             prefs.lang = langs[lang.selectedItemPosition]
             phrase.setText(prefs.phrase)
             if (prefs.wake) withMic { AssistantService.send(this, AssistantService.WAKE) }
-            toast("Save ho gaya")
+            toast("Save ho gaya"); page(false); refresh()
         }
     }
 
+    private fun fonts(v: View) {
+        if (v is TextView) v.typeface = Look.font(this)
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) fonts(v.getChildAt(i))
+    }
+
+    private fun page(settings: Boolean) {
+        val a = findViewById<View>(if (settings) R.id.settings else R.id.home); val b = findViewById<View>(if (settings) R.id.home else R.id.settings)
+        b.visibility = View.GONE; a.visibility = View.VISIBLE; a.alpha = 0f; a.translationY = 40f
+        a.animate().alpha(1f).translationY(0f).setDuration(300).start(); refresh()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (findViewById<View>(R.id.settings).visibility == View.VISIBLE) page(false) else @Suppress("DEPRECATION") super.onBackPressed() }
+
     private fun withMic(f: () -> Unit) {
-        if (ok(Manifest.permission.RECORD_AUDIO)) f() else toast("Pehle neeche wala button 1 dabakar permission dein")
+        if (ok(Manifest.permission.RECORD_AUDIO)) f() else toast("Pehle Setting mein button 1 dabakar permission dein")
     }
 
     private fun open(i: Intent) = try { startActivity(i) } catch (e: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
@@ -110,6 +135,12 @@ class MainActivity : Activity() {
     private fun refresh() {
         findViewById<TextView>(R.id.status).text = Bus.status
         val log = findViewById<TextView>(R.id.log)
+        val left = ArrayList<String>()
+        if (!ok(Manifest.permission.RECORD_AUDIO)) left.add("mic permission")
+        if (!Settings.canDrawOverlays(this)) left.add("upar dikhne ki permission")
+        if (prefs.key.isEmpty()) left.add("AI key")
+        if (resources.getBoolean(R.bool.full) && TouchService.me == null) left.add("screen control")
+        findViewById<TextView>(R.id.todo).let { it.text = "Setup baaki hai: " + left.joinToString(", ") + "  ›"; it.visibility = if (left.isEmpty()) View.GONE else View.VISIBLE }
         log.text = Bus.log.joinToString("\n"); log.visibility = if (Bus.log.isEmpty()) View.GONE else View.VISIBLE
         findViewById<Switch>(R.id.wake).isChecked = prefs.wake
         fun mark(id: Int, s: String, done: Boolean) { findViewById<Button>(id).text = if (done) "$s ✓" else s }

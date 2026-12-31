@@ -112,6 +112,27 @@ class TouchService : AccessibilityService() {
         return l.mapNotNull { (it.text ?: it.contentDescription)?.toString()?.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(". ")
     }
 
+    /** Screenshot JPEG, base64. Jo app mana kare (bank wagairah) uska null. */
+    fun shot(done: (String?) -> Unit) {
+        if (android.os.Build.VERSION.SDK_INT < 30 || money()) { done(null); return }
+        try {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(r: ScreenshotResult) {
+                    val s = try {
+                        val hard = android.graphics.Bitmap.wrapHardwareBuffer(r.hardwareBuffer, r.colorSpace)!!
+                        val soft = hard.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                        val k = minOf(1f, 1280f / maxOf(soft.width, soft.height))
+                        val small = android.graphics.Bitmap.createScaledBitmap(soft, (soft.width * k).toInt(), (soft.height * k).toInt(), true)
+                        val o = java.io.ByteArrayOutputStream(); small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, o)
+                        android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP)
+                    } catch (e: Exception) { null } finally { r.hardwareBuffer.close() }
+                    done(s)
+                }
+                override fun onFailure(code: Int) = done(null)
+            })
+        } catch (e: Exception) { done(null) }
+    }
+
     fun type(s: String): String? {
         if (money()) return "money"
         val n = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "missing"

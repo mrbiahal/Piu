@@ -80,6 +80,16 @@ class CommandsTest {
         for (l in Routine.all(Routine.DEFAULT).values) for (s in l) assertEquals(s, true, Commands.parse(s) != null)
     }
 
+    @Test fun streaming() {
+        val s = Splitter(); assertEquals(null, s.action)
+        assertEquals(emptyList<String>(), s.add("Bharat ki rajdhani")); assertEquals(false, s.action)
+        assertEquals(listOf("Bharat ki rajdhani Nayi Dilli hai."), s.add(" Nayi Dilli hai. Yahan 3.")); assertEquals(emptyList<String>(), s.add("5 crore log"))
+        assertEquals(listOf("Yahan 3.5 crore log hain"), s.add(" hain") + s.end()); assertEquals(emptyList<String>(), s.end())
+        val h = Splitter(); assertEquals(listOf("पहला वाक्य यह है।", "दूसरा वाक्य यह है।"), h.add("पहला वाक्य यह है। दूसरा वाक्य यह है।"))
+        val j = Splitter(); j.add(" {\"action\""); assertEquals(true, j.action)
+        ok("iske baare mein batao", "screen", "explain"); ok("screen par kya likha hai samjhao", "screen", "explain"); ok("ये क्या है", "screen", "explain")
+    }
+
     @Test fun names() {
         val n = listOf("Rahul Sharma", "Rahul Verma", "Mummy", "Papa", "Papa Office", "Priya", "Pooja")
         assertEquals(listOf("Rahul Sharma", "Rahul Verma"), Match.best("rahul", n))
