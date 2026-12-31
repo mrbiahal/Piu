@@ -15,6 +15,12 @@ App mein 1 se 6 tak ke button dabayein, AI key daalein, Save karein, "Piu hamesh
 - Xiaomi, Vivo, Oppo, Realme: App info mein Autostart aur "Display pop-up windows while running in background" chalu karein.
 - Gemini key: aistudio.google.com. Claude key: platform.claude.com. Key sirf phone mein rehti hai, is repo mein kabhi na daalein.
 
+## Mic hamesha on rakhe bina
+"Piu hamesha sune" off rakhein. Phone mein doosra icon **Diamond** hai, jo khulte hi sunna shuru karta hai:
+- "Hey Google, open Diamond" bolein, ya Diamond icon par tap karein. "Hey Google" ke liye default assistant Google hi rehne dein (button 3 na karein).
+- Ya button 3 se Piu ko default assistant banayein, phir home/power button daba kar rakhein. Tab "Hey Google" kaam nahi karega.
+Mic ka hara nishaan koi app chhupa nahi sakti; bina nishaan ke sunna sirf phone ke apne assistant ko milta hai.
+
 ## Commands
 - Kesariya gaana chalao | gaana roko | agla gaana | volume badhao
 - Rahul ko call karo | call uthao | call kaat do

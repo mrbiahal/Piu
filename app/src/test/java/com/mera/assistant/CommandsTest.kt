@@ -41,7 +41,7 @@ class CommandsTest {
         ok("इंस्टाग्राम पर राहुल को मैसेज करो कि हेलो", "message_app", "राहुल", "हेलो")
         assertEquals("instagram", Commands.parse("Instagram kholkar Rahul ko message karo ki hi")!!.app)
         // Ye AI ke paas jane chahiye
-        ok("Bharat ki rajdhani kya hai", null); ok("train ka time kya hai", null); ok("alarm lagao", null); ok("kya haal hai", null)
+        ok("Bharat ki rajdhani kya hai", null); ok("train ka time kya hai", null); ok("alarm lagao", null); ok("kya haal hai", "talk", "how"); ok("हे हेलो", "talk", "hello"); ok("Hello Piu", "talk", "hello"); ok("thank you", "talk", "thanks"); ok("hello ka matlab kya hai", null)
     }
 
     @Test fun replies() {

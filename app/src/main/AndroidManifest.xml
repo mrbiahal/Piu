@@ -61,6 +61,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Alag icon "Diamond": khulte hi sunna shuru. "Hey Google, open Diamond" se mic hamesha on rakhe bina -->
+        <activity-alias
+            android:name=".Diamond"
+            android:exported="true"
+            android:icon="@mipmap/ic_diamond"
+            android:label="Diamond"
+            android:targetActivity=".AssistActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".AssistantService"
             android:exported="false"

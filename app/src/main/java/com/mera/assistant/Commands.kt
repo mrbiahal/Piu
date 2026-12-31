@@ -43,6 +43,11 @@ object Commands {
         if (t.isEmpty()) return null
         if (t in setOf("stop", "cancel", "chup", "ruko", "ruk jao", "bas", "rehne do", "बस", "चुप", "रुको", "रहने दो", "कैंसिल")) return Act("stop")
 
+        if (Regex("^(?:(?:hey|he|hi|hello|helo|namaste|namaskar|हे|हाय|हेलो|हैलो|नमस्ते|नमस्कार|piu|diamond|पीयू|पिउ|पियू|डायमंड)(?: |$))+$").matches(t)) return Act("talk", "hello")
+        if (Regex("^(?:(?:tum |aap |piu |तुम |आप )?(?:kaise|kaisi|kese|कैसे|कैसी) (?:ho|hai|hain|हो|है|हैं)|how are you|kya haal hai|क्या हाल है)$").matches(t)) return Act("talk", "how")
+        if (Regex("^(?:(?:tum|aap|तुम|आप) (?:kaun|kon|कौन) (?:ho|hain|हो|हैं)|(?:tumhara|aapka|तुम्हारा|आपका) (?:naam|नाम) (?:kya|क्या) (?:hai|है)|who are you|what is your name)$").matches(t)) return Act("talk", "who")
+        if (Regex("^(?:thank you|thanks|thank u|shukriya|dhanyavaad|dhanyawad|थैंक यू|थैंक्स|शुक्रिया|धन्यवाद)(?: .*)?$").matches(t)) return Act("talk", "thanks")
+
         if (Regex("^(?:(?:please |mujhe )?(?:madad|help) (?:karo|kijiye|me|chahiye)|help|bachao(?: mujhe)?|mujhe bachao|emergency|मदद करो|मुझे मदद चाहिए|बचाओ|मुझे बचाओ|इमरजेंसी)$").matches(t)) return Act("emergency")
         if (Regex("^(?:(?:tum |piu |diamond |phone |mera phone |तुम |फोन |मेरा फोन )?(?:kahan|kaha|कहां|कहाँ) (?:ho|hai|हो|है)(?: (?:tum|piu|diamond|तुम))?|where are you|find my phone)$").matches(t)) return Act("find_phone")
         if (Regex("^(?:good morning|गुड मॉर्निंग|suprabhat|सुप्रभात)(?: .*)?$").matches(t)) return Act("morning")

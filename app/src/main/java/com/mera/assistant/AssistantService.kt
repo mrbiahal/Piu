@@ -254,6 +254,7 @@ class AssistantService : Service() {
     private fun quiet() { getSystemService(AudioManager::class.java).requestAudioFocus(focus) }
     private fun loud() { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus) }
 
+    private var retried = -1
     private fun listen() {
         busy = true
         stopWake(); quiet()
@@ -278,6 +279,10 @@ class AssistantService : Service() {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> idle()
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> speak("Internet nahi chal raha.")
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> speak("Google app ko mic ki permission dein.")
+                    // Google ne abhi mic chhoda na ho to ek baar aur
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_AUDIO, SpeechRecognizer.ERROR_CLIENT ->
+                        if (retried != my) { retried = my; main.postDelayed({ if (my == turn) listen() }, 800) }
+                        else { Bus.log("Mic kisi aur app ke paas hai"); idle() }
                     else -> { Bus.log("Speech error $code"); idle() }
                 }
             }

@@ -11,7 +11,7 @@
             android:contentDescription="Bolna shuru karein" android:padding="26dp" android:scaleType="fitCenter"
             android:src="@drawable/ic_mic" />
         <Switch android:id="@+id/wake" style="@style/Btn" android:layout_marginTop="20dp" android:textColor="@color/text"
-            android:text="Piu hamesha sune" />
+            android:text="Piu hamesha sune (mic ka nishaan dikhega)" />
         <TextView android:id="@+id/log" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:background="@drawable/card" android:padding="16dp"
             android:lineSpacingMultiplier="1.2" android:textColor="@color/text" android:textSize="16sp" />

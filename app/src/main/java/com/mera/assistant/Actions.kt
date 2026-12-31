@@ -197,6 +197,12 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
                 return ""
             }
             "message_app" -> return messageApp(x)
+            "talk" -> return when (x.a) {
+                "hello" -> t("नमस्ते! बताइए, क्या करना है?", "Hello! What can I do for you?")
+                "how" -> t("मैं बढ़िया हूं! बताइए, क्या करना है?", "I am great! What can I do for you?")
+                "who" -> t("मैं पीयू हूं, आपकी असिस्टेंट।", "I am Piu, your assistant.")
+                else -> t("खुशी हुई मदद करके।", "Happy to help.")
+            }
             "morning" -> return morning()
             "weather" -> return Daily(c).weather(hi) ?: t("मौसम नहीं मिल पाया। लोकेशन और इंटरनेट चालू कीजिए।", "I could not get the weather. Turn on location and internet.")
             "remind" -> return remind(x)
