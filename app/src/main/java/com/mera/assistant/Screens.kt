@@ -33,7 +33,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        prefs = Prefs(this)
+        prefs = Prefs(this); Look.use(prefs.theme)
         setContentView(R.layout.main)
         findViewById<View>(R.id.mic).setOnClickListener { withMic { AssistantService.send(this, AssistantService.LISTEN) } }
         findViewById<View>(R.id.gear).setOnClickListener { page(true) }
@@ -91,6 +91,9 @@ class MainActivity : Activity() {
         val mood = findViewById<Spinner>(R.id.mood)
         mood.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("Seedhi baat", "Mazakiya", "Pyaar se"))
         mood.setSelection(prefs.mood)
+        val theme = findViewById<Spinner>(R.id.theme)
+        theme.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("Naarangi (logo jaisa)", "Neela-baingani"))
+        theme.setSelection(prefs.theme)
         findViewById<View>(R.id.save).setOnClickListener {
             prefs.phrase = phrase.text.toString(); prefs.key = key.text.toString(); prefs.model = model.text.toString()
             prefs.sos = sos.text.toString(); prefs.busyNames = names.text.toString(); prefs.busyText = busyText.text.toString()
@@ -99,7 +102,8 @@ class MainActivity : Activity() {
             prefs.lang = langs[lang.selectedItemPosition]
             phrase.setText(prefs.phrase)
             if (prefs.wake) withMic { AssistantService.send(this, AssistantService.WAKE) }
-            toast("Save ho gaya"); page(false); refresh()
+            toast("Save ho gaya")
+            if (prefs.theme != theme.selectedItemPosition) { prefs.theme = theme.selectedItemPosition; recreate() } else { page(false); refresh() }
         }
     }
 

@@ -11,7 +11,7 @@ Computer par build: `bash get-model.sh`, phir folder Android Studio mein kholein
 
 ## Setup
 App mein 1 se 6 tak ke button dabayein, AI key daalein, Save karein, "Piu hamesha sune" chalu karein.
-- Button 2, 5 ya 6 grey ho: phone Settings > Apps > Piu > teen dot > Allow restricted settings.
+- Button 2, 5 ya 6 grey ho: phone Settings > Apps > Piu AI > teen dot > Allow restricted settings.
 - Xiaomi, Vivo, Oppo, Realme: App info mein Autostart aur "Display pop-up windows while running in background" chalu karein.
 - Gemini key: aistudio.google.com. Claude key: platform.claude.com. Key sirf phone mein rehti hai, is repo mein kabhi na daalein.
 

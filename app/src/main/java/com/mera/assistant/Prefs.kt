@@ -20,6 +20,8 @@ class Prefs(c: Context) {
     var busyText: String get() = s("busyText", "Main abhi busy hoon, thodi der mein baat karta/karti hoon."); set(v) = put("busyText", v)
     var sos: String get() = s("sos", ""); set(v) = put("sos", v)
     val sosNumbers get() = sos.split(",").map { n -> n.filter { it.isDigit() || it == '+' } }.filter { it.length >= 3 }.take(5)
+    /** 0 = logo jaisa naarangi, 1 = neela-baingani */
+    var theme: Int get() = p.getInt("theme", 0); set(v) = p.edit().putInt("theme", v).apply()
     var mood: Int get() = p.getInt("mood", 0); set(v) = p.edit().putInt("mood", v).apply()
     /** 5..20 = 0.5x..2x */
     var speed: Int get() = p.getInt("speed", 10); set(v) = p.edit().putInt("speed", v.coerceIn(5, 20)).apply()
