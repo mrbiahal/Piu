@@ -150,7 +150,7 @@ class Bars(c: Context) : Moving(c) {
 /** Chamakta gola: home screen aur mic button */
 class Orb(c: Context, a: AttributeSet? = null) : Moving(c, a) {
     var live = false; set(v) { field = v; invalidate() }
-    var level = 0f; var talking = false
+    var level = 0f; var talking = false; var base = 1f
     private val size = Spring(1f)
     private val colors = intArrayOf(Look.BLUE, Look.PURPLE, Look.CORAL)
     private val blobs = arrayOfNulls<RadialGradient>(3)
@@ -163,7 +163,7 @@ class Orb(c: Context, a: AttributeSet? = null) : Moving(c, a) {
         val r = min(width, height) * 0.36f; val a = Look.phase(if (live) 2200L else 6000L) * 2 * PI.toFloat()
         val t = SystemClock.uptimeMillis() / 1000f
         size.to = 1f + if (talking) 0.10f + 0.10f * sin(t * 9) else level * 0.32f
-        size.step(dt); level *= 0.92f; k.save(); k.scale(size.x, size.x, width / 2f, height / 2f)
+        size.step(dt); level *= 0.92f; k.save(); k.scale(size.x * base, size.x * base, width / 2f, height / 2f)
         for (i in 0..2) {
             val b = a + i * 2.094f; k.save()
             k.translate(width / 2f + cos(b) * r * .22f, height / 2f + sin(b) * r * .22f)
@@ -313,12 +313,12 @@ class Overlay(private val c: Context, private val on: OverlayEvents) {
         val l = WindowManager.LayoutParams(full, WindowManager.LayoutParams.WRAP_CONTENT, type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
         l.gravity = Gravity.BOTTOM; @Suppress("DEPRECATION") run { l.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
 
-        val ball = Orb(c); ball.contentDescription = "Piu. Chhune par panel, daba kar rakhne par band"
-        val bl = WindowManager.LayoutParams(d(84), d(84), type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
+        val ball = Orb(c); ball.base = .78f; ball.contentDescription = "Piu. Chhune par panel, daba kar rakhne par band"
+        val bl = WindowManager.LayoutParams(d(96), d(96), type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
         bl.gravity = Gravity.TOP or Gravity.START
         val sw = c.resources.displayMetrics.widthPixels; val sh = c.resources.displayMetrics.heightPixels
-        if (ballX < 0) { ballX = sw - d(88); ballY = (sh * .62f).toInt() }
-        bl.x = ballX.coerceIn(0, sw - d(84)); bl.y = ballY.coerceIn(0, sh - d(84))
+        if (ballX < 0) { ballX = sw - d(98); ballY = (sh * .62f).toInt() }
+        bl.x = ballX.coerceIn(0, sw - d(96)); bl.y = ballY.coerceIn(0, sh - d(96))
         val n = Parts(edge, root, sheet, gem, bars, you, answer, scroll, box, orb, l, ball, bl)
         drag(n)
         box.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_DOWN) { focus(n, true); glow(n, false); on.typing() }; false }
