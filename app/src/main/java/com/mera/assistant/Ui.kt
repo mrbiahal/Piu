@@ -150,6 +150,8 @@ class Bars(c: Context) : Moving(c) {
 /** Chamakta gola: home screen aur mic button */
 class Orb(c: Context, a: AttributeSet? = null) : Moving(c, a) {
     var live = false; set(v) { field = v; invalidate() }
+    var level = 0f; var talking = false
+    private val size = Spring(1f)
     private val colors = intArrayOf(Look.BLUE, Look.PURPLE, Look.CORAL)
     private val blobs = arrayOfNulls<RadialGradient>(3)
     private val mic = c.getDrawable(R.drawable.ic_mic)!!.mutate().also { it.setTint(Color.WHITE) }
@@ -159,6 +161,9 @@ class Orb(c: Context, a: AttributeSet? = null) : Moving(c, a) {
     }
     override fun paintFrame(k: Canvas, dt: Float) {
         val r = min(width, height) * 0.36f; val a = Look.phase(if (live) 2200L else 6000L) * 2 * PI.toFloat()
+        val t = SystemClock.uptimeMillis() / 1000f
+        size.to = 1f + if (talking) 0.10f + 0.10f * sin(t * 9) else level * 0.32f
+        size.step(dt); level *= 0.92f; k.save(); k.scale(size.x, size.x, width / 2f, height / 2f)
         for (i in 0..2) {
             val b = a + i * 2.094f; k.save()
             k.translate(width / 2f + cos(b) * r * .22f, height / 2f + sin(b) * r * .22f)
@@ -166,7 +171,7 @@ class Orb(c: Context, a: AttributeSet? = null) : Moving(c, a) {
             paint.shader = blobs[i]; k.drawCircle(0f, 0f, r, paint); k.restore()
         }
         val m = (min(width, height) * .15f).toInt()
-        mic.setBounds(width / 2 - m, height / 2 - m, width / 2 + m, height / 2 + m); mic.draw(k)
+        mic.setBounds(width / 2 - m, height / 2 - m, width / 2 + m, height / 2 + m); mic.draw(k); k.restore()
     }
 }
 
@@ -241,13 +246,13 @@ class Tall(c: Context) : ScrollView(c) {
     override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec((resources.displayMetrics.heightPixels * .45f).toInt(), MeasureSpec.AT_MOST))
 }
 
-interface OverlayEvents { fun typed(s: String); fun typing(); fun mic(); fun live(); fun screen(); fun close(); fun tap() }
+interface OverlayEvents { fun typed(s: String); fun typing(); fun mic(); fun live(); fun screen(); fun close(); fun tap(); fun shrink(); val mini: Boolean }
 
 /** Kisi bhi app ke upar tairta panel */
 @SuppressLint("ClickableViewAccessibility")
 class Overlay(private val c: Context, private val on: OverlayEvents) {
     private class Parts(val edge: EdgeGlow, val root: FrameLayout, val sheet: Sheet, val gem: Gem, val bars: Bars, val you: TextView,
-                        val answer: WordText, val scroll: Tall, val box: EditText, val orb: Orb, val lp: WindowManager.LayoutParams) { var glow = false }
+                        val answer: WordText, val scroll: Tall, val box: EditText, val orb: Orb, val lp: WindowManager.LayoutParams, val ball: Orb, val bl: WindowManager.LayoutParams) { var glow = false; var small = false }
     private var p: Parts? = null
     private val wm = c.getSystemService(WindowManager::class.java)
     private val dp = c.resources.displayMetrics.density
@@ -280,8 +285,10 @@ class Overlay(private val c: Context, private val on: OverlayEvents) {
         val gem = Gem(c); val bars = Bars(c)
         val x = text(TextView(c), 20f, Look.HINT); x.text = "✕"; x.gravity = Gravity.CENTER; x.contentDescription = "Band karein"; x.setOnClickListener { on.close() }
         val head = LinearLayout(c); head.gravity = Gravity.CENTER_VERTICAL
+        val down = text(TextView(c), 22f, Look.HINT); down.text = "⌄"; down.gravity = Gravity.CENTER; down.contentDescription = "Chhota karein, baat chalti rahegi"
+        down.setOnClickListener { on.shrink(); p?.let { place(it, true) } }
         head.addView(gem, lp(d(28), d(28)))
-        head.addView(bars, lp(0, d(40), 1f).also { it.marginStart = d(16) }); head.addView(x, lp(d(48), d(48)))
+        head.addView(bars, lp(0, d(40), 1f).also { it.marginStart = d(16) }); head.addView(down, lp(d(48), d(48))); head.addView(x, lp(d(48), d(48)))
         sheet.addView(head)
 
         val you = text(TextView(c), 15f, Look.HINT)
@@ -306,17 +313,64 @@ class Overlay(private val c: Context, private val on: OverlayEvents) {
         val l = WindowManager.LayoutParams(full, WindowManager.LayoutParams.WRAP_CONTENT, type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
         l.gravity = Gravity.BOTTOM; @Suppress("DEPRECATION") run { l.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
 
-        val n = Parts(edge, root, sheet, gem, bars, you, answer, scroll, box, orb, l)
+        val ball = Orb(c); ball.contentDescription = "Piu. Chhune par panel, daba kar rakhne par band"
+        val bl = WindowManager.LayoutParams(d(84), d(84), type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
+        bl.gravity = Gravity.TOP or Gravity.START
+        val sw = c.resources.displayMetrics.widthPixels; val sh = c.resources.displayMetrics.heightPixels
+        if (ballX < 0) { ballX = sw - d(88); ballY = (sh * .62f).toInt() }
+        bl.x = ballX.coerceIn(0, sw - d(84)); bl.y = ballY.coerceIn(0, sh - d(84))
+        val n = Parts(edge, root, sheet, gem, bars, you, answer, scroll, box, orb, l, ball, bl)
+        drag(n)
         box.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_DOWN) { focus(n, true); glow(n, false); on.typing() }; false }
         box.setOnEditorActionListener { _, _, _ -> val s = box.text.toString().trim(); if (s.isNotEmpty()) { box.setText(""); focus(n, false); on.typed(s) }; true }
-        try { wm.addView(edge, el); wm.addView(root, l) } catch (e: Exception) { try { wm.removeView(edge) } catch (x: Exception) { }; return null }
+        n.small = on.mini && !force
+        try { wm.addView(edge, el); if (n.small) wm.addView(ball, bl) else wm.addView(root, l) } catch (e: Exception) { try { wm.removeView(edge) } catch (x: Exception) { }; return null }
         edge.alpha = 0f; edge.visibility = View.INVISIBLE
         p = n; buzz(true)
         if (Look.moving) {
-            sheet.translationY = 260 * dp; sheet.alpha = 0f
-            sheet.animate().alpha(1f).translationY(0f).setDuration(700).setInterpolator(Spring.curve).start()
+            rise(n)
         }
         return n
+    }
+
+    private var ballX = -1; private var ballY = 0; private var force = false
+    val small get() = p?.small == true
+
+    private fun rise(n: Parts) {
+        if (!Look.moving) return
+        if (n.small) { n.ball.scaleX = 0f; n.ball.scaleY = 0f; n.ball.animate().scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(Spring.curve).start() }
+        else { n.sheet.translationY = 260 * dp; n.sheet.alpha = 0f; n.sheet.animate().alpha(1f).translationY(0f).setDuration(700).setInterpolator(Spring.curve).start() }
+    }
+
+    /** Panel aur chhote gole ke beech badlo; baat chalti rehti hai */
+    private fun place(n: Parts, small: Boolean) {
+        if (n.small == small) return
+        focus(n, false)
+        try {
+            if (small) { wm.removeViewImmediate(n.root); wm.addView(n.ball, n.bl) } else { wm.removeViewImmediate(n.ball); wm.addView(n.root, n.lp) }
+            n.small = small; rise(n)
+        } catch (e: Exception) { }
+    }
+
+    /** Jab likha dikhna zaroori ho (emergency, rokne wala button): poora panel */
+    fun big() { val n = p; if (n != null) place(n, false) else { force = true; try { open() } finally { force = false } } }
+
+    private fun drag(n: Parts) {
+        var dx = 0f; var dy = 0f; var x0 = 0; var y0 = 0; var moved = false; var held = false
+        val hold = Runnable { held = true; buzz(true); on.close() }
+        n.ball.setOnTouchListener { v, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; x0 = n.bl.x; y0 = n.bl.y; moved = false; held = false; v.postDelayed(hold, 600) }
+                MotionEvent.ACTION_MOVE -> {
+                    val mx = (e.rawX - dx).toInt(); val my = (e.rawY - dy).toInt()
+                    if (!moved && mx * mx + my * my > d(8) * d(8)) { moved = true; v.removeCallbacks(hold) }
+                    if (moved && !held) { n.bl.x = x0 + mx; n.bl.y = y0 + my; ballX = n.bl.x; ballY = n.bl.y; try { wm.updateViewLayout(v, n.bl) } catch (x: Exception) { } }
+                }
+                MotionEvent.ACTION_UP -> { v.removeCallbacks(hold); if (!moved && !held) place(n, false) }
+                MotionEvent.ACTION_CANCEL -> v.removeCallbacks(hold)
+            }
+            true
+        }
     }
 
     private fun focus(n: Parts, yes: Boolean) {
@@ -329,7 +383,7 @@ class Overlay(private val c: Context, private val on: OverlayEvents) {
         if (yes) n.box.postDelayed({ n.box.requestFocus(); im.showSoftInput(n.box, 0) }, 120)
     }
 
-    private fun calm(n: Parts, think: Boolean) { n.gem.thinking = think; n.sheet.thinking = think; n.bars.talking = false; n.bars.level = 0f }
+    private fun calm(n: Parts, think: Boolean) { n.gem.thinking = think; n.sheet.thinking = think; n.bars.talking = false; n.bars.level = 0f; n.ball.talking = false; n.ball.live = true }
     private fun said(n: Parts, s: String) { n.you.text = s; n.you.visibility = if (s.isEmpty()) View.GONE else View.VISIBLE }
 
     /** Kinaron ki roshni sirf tab jab Piu sun, soch ya bol rahi ho */
@@ -342,25 +396,26 @@ class Overlay(private val c: Context, private val on: OverlayEvents) {
     }
 
     fun listening(live: Boolean) { val n = open() ?: return; glow(n, true); focus(n, false); calm(n, false); said(n, if (live) "Sun rahi hoon... (lagatar baat)" else "Boliye..."); n.answer.visibility = View.GONE; n.answer.show(""); n.orb.live = true }
-    fun level(rms: Float) { p?.bars?.let { it.level = maxOf(it.level, ((rms + 2) / 12).coerceIn(0f, 1f)) } }
+    fun level(rms: Float) { p?.let { val v = ((rms + 2) / 12).coerceIn(0f, 1f); it.bars.level = maxOf(it.bars.level, v); it.ball.level = maxOf(it.ball.level, v) } }
     fun user(s: String) { said(open() ?: return, s) }
     fun thinking() { val n = open() ?: return; glow(n, true); calm(n, true); n.orb.live = false }
     fun answer(s: String, talk: Boolean = true) {
         val n = open() ?: return
         if (n.answer.visibility != View.VISIBLE) { n.answer.visibility = View.VISIBLE; buzz(false) }
-        glow(n, talk); calm(n, false); n.bars.talking = talk; n.orb.live = false; n.answer.show(s)
+        glow(n, talk); calm(n, false); n.bars.talking = talk; n.ball.talking = talk; n.orb.live = false; n.answer.show(s)
         n.scroll.post { n.scroll.smoothScrollTo(0, n.answer.bottom) }
     }
-    fun quiet() { p?.let { it.bars.talking = false; glow(it, false) } }
+    fun quiet() { p?.let { it.bars.talking = false; it.ball.talking = false; glow(it, false) } }
     /** Screenshot lete waqt khud ko chhupana */
-    fun vanish(yes: Boolean) { p?.let { val v = if (yes) View.INVISIBLE else View.VISIBLE; focus(it, false); it.root.visibility = v; it.edge.visibility = if (it.glow) v else View.INVISIBLE } }
+    fun vanish(yes: Boolean) { p?.let { val v = if (yes) View.INVISIBLE else View.VISIBLE; focus(it, false); it.root.visibility = v; it.ball.visibility = v; it.edge.visibility = if (it.glow) v else View.INVISIBLE } }
 
     fun hide() {
         val n = p ?: return; p = null
-        fun gone() { for (v in listOf(n.edge, n.root)) try { wm.removeViewImmediate(v) } catch (e: Exception) { } }
+        fun gone() { for (v in listOf(n.edge, if (n.small) n.ball else n.root)) try { wm.removeViewImmediate(v) } catch (e: Exception) { } }
         focus(n, false)
         if (!Look.moving) { gone(); return }
         n.edge.animate().alpha(0f).setDuration(200).start()
+        if (n.small) { n.ball.setOnTouchListener(null); n.ball.animate().scaleX(0f).scaleY(0f).setInterpolator(null).setDuration(200).withEndAction { gone() }.start(); return }
         n.sheet.animate().alpha(0f).translationY(160 * dp).setInterpolator(null).setDuration(220).withEndAction { gone() }.start()
     }
 }

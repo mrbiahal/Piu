@@ -36,6 +36,10 @@ Mic ka hara nishaan koi app chhupa nahi sakti; bina nishaan ke sunna sirf phone 
 - alarm, timer, torch, kisi bhi app ko kholo, rasta batao, screenshot lo, home jao, peeche jao, neeche scroll karo, phone lock karo
 - (button ka naam) par click karo | type (text) | koi bhi sawaal
 
+## Phone chalate hue baat
+Baat karte waqt sirf chhota gola dikhta hai: kheench kar kahin bhi rakhein, chhune par poora panel, daba kar rakhne par baat band. Panel mein "⌄" se wapas gola. Setting mein badal sakte hain.
+Gaana chalte waqt wake word ke liye phone ka echo-canceller lagta hai. Bahut tez speaker par phir bhi chook ho sakti hai; tab home button se bulayein, gaana khud dheema hoga.
+
 ## Suraksha
 - Message bhejne se pehle Piu padhkar poochti hai; "haan" par hi bhejti hai.
 - OTP jaise message zor se nahi padhe jate. Aaye hue message AI ko nahi bheje jate.

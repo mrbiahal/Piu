@@ -24,7 +24,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
-import org.vosk.android.SpeechService
 import org.vosk.android.StorageService
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -55,7 +54,7 @@ class AssistantService : Service() {
     private var model: Model? = null
     private var loading = false
     private var wakeRec: Recognizer? = null
-    private var wakeMic: SpeechService? = null
+    private var wakeMic: Ear? = null
     private var stt: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -66,6 +65,8 @@ class AssistantService : Service() {
         override fun live() { halt(); live = true; listen() }
         override fun screen() { halt(); this@AssistantService.screen(true) }
         override fun close() = shut()
+        override fun shrink() { prefs.mini = true }
+        override val mini get() = prefs.mini
         override fun tap() { if (sos || oldAlarm >= 0) shut() }
     }) }
     private var live = false      // lagatar baat: har jawab ke baad phir suno
@@ -172,17 +173,14 @@ class AssistantService : Service() {
         try {
             val words = JSONArray(); list.forEach { words.put(it) }; words.put("[unk]")
             val r = Recognizer(m, 16000f, words.toString()); wakeRec = r
-            val mic = SpeechService(r, 16000f); wakeMic = mic
-            mic.startListening(object : org.vosk.android.RecognitionListener {
-                private fun check(json: String?, k: String) { if (wakeMic === mic && json != null) hit(JSONObject(json).optString(k)) }
-                override fun onPartialResult(h: String?) = check(h, "partial")
-                override fun onResult(h: String?) = check(h, "text")
-                override fun onFinalResult(h: String?) {}
-                override fun onError(e: Exception?) { if (wakeMic === mic && !busy) retryWake() }
-                override fun onTimeout() {}
-            })
-            return true
-        } catch (e: Exception) { stopWake(); return false }
+            var ear: Ear? = null
+            ear = Ear(r, getSystemService(AudioManager::class.java),
+                { json -> main.post { if (wakeMic === ear) JSONObject(json).let { hit(it.optString("partial") + " " + it.optString("text")) } } },
+                { main.post { if (wakeMic === ear) { stopWake(); if (!busy) retryWake() } } })
+            wakeMic = ear
+            if (ear.start()) return true
+        } catch (e: Exception) { }
+        stopWake(); return false
     }
 
     /** Mic kisi aur app ke paas ho to thodi der mein phir koshish */
@@ -192,7 +190,7 @@ class AssistantService : Service() {
     }
 
     private fun stopWake() {
-        wakeMic?.let { it.stop(); it.shutdown() }; wakeMic = null
+        val w = wakeMic; wakeMic = null; w?.stop()
         wakeRec?.close(); wakeRec = null
     }
 
@@ -240,7 +238,7 @@ class AssistantService : Service() {
         }
     }
     private fun startSos() {
-        sos = true; main.removeCallbacks(sosGo); main.postDelayed(sosGo, 12_000)
+        ui.big(); sos = true; main.removeCallbacks(sosGo); main.postDelayed(sosGo, 12_000)
         speak(if (prefs.lang == "hi-IN") "कुछ सेकंड में मदद बुलाई जाएगी। रोकने के लिए नहीं बोलिए। रोकना है?" else "Calling for help in a few seconds. Say cancel to stop. Stop?")
     }
     private fun stopSos() { sos = false; main.removeCallbacks(sosGo) }
@@ -278,8 +276,20 @@ class AssistantService : Service() {
     /** Baat karte waqt gaana ruk jaye */
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build()).build()
+    private var oldMusic = -1
+    /** Player focus maane ya na maane, sunte waqt gaana dheema ho */
+    private fun hush() {
+        val am = getSystemService(AudioManager::class.java)
+        if (oldMusic >= 0 || !am.isMusicActive) return
+        try { val v = am.getStreamVolume(AudioManager.STREAM_MUSIC); if (v > 1) { am.setStreamVolume(AudioManager.STREAM_MUSIC, 1, 0); oldMusic = v } } catch (e: SecurityException) { }
+    }
+    private fun unhush() {
+        if (oldMusic < 0) return
+        try { getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_MUSIC, oldMusic, 0) } catch (e: SecurityException) { }
+        oldMusic = -1
+    }
     private fun quiet() { getSystemService(AudioManager::class.java).requestAudioFocus(focus) }
-    private fun loud() { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus) }
+    private fun loud() { unhush(); getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus) }
 
     private var retried = -1
     private fun listen() {
@@ -320,6 +330,8 @@ class AssistantService : Service() {
             override fun onEndOfSpeech() {}
             override fun onEvent(t: Int, b: Bundle?) {}
         })
+        // Gaana rukne ka chhota sa mauka, phir suno
+        main.postDelayed({ if (my == turn) hush() }, 350)
         s.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, prefs.lang)
@@ -332,7 +344,7 @@ class AssistantService : Service() {
     // ---------- Samajhna aur karna ----------
 
     private fun heard(text: String) {
-        Bus.log("Aap: $text"); Bus.status(text); ui.user(text)
+        unhush(); Bus.log("Aap: $text"); Bus.status(text); ui.user(text)
         val local = Commands.parse(text)
         if (sos) {
             // "haan" (rokna hai), "nahi", "cancel", "ruko": sab ka matlab rokna
@@ -374,7 +386,7 @@ class AssistantService : Service() {
                 if (a != null && a.name != "none") { parts = 0; act(a) }
                 else if (a != null && cut.action == false) {
                     val full = cut.all.toString().trim(); Bus.log("Piu: $full"); Bus.status(full); ui.answer(full)
-                    cut.end().forEach { say(it) }; after(full); if (parts <= 0) wait(full)
+                    cut.end().forEach { say(it) }; after(full, prefs.flow); if (parts <= 0) wait(full)
                 } else if (a != null) speak(actions.run(a))
                 else if (cut.action == false && cut.all.isNotBlank()) { after(""); if (parts <= 0) speechOver() }
                 else { val e = r.exceptionOrNull(); Bus.log(e?.message ?: "AI error"); speak(why(e)) }
@@ -425,11 +437,11 @@ class AssistantService : Service() {
     }
 
     /** Bolne ke baad: sawaal ho ya lagatar baat ho to suno, warna thodi der dikhakar band */
-    private fun after(s: String) {
+    private fun after(s: String, chat: Boolean = false) {
         val ask = s.trimEnd().endsWith("?")
         afterSpeech = {
-            if (ask || (live && s.isNotEmpty())) { turn++; listen() }
-            else { ui.quiet(); if (!sos) loud(); val my = turn; main.postDelayed({ if (my == turn) idle() }, if (s.length > 120) 6000 else 3000) }
+            if (ask || ((live || chat) && s.isNotEmpty())) { turn++; listen() }
+            else { ui.quiet(); if (!sos) loud(); val my = turn; main.postDelayed({ if (my == turn) idle() }, if (ui.small) 900 else if (s.length > 120) 6000 else 3000) }
         }
         val my = turn
         if (s.length > 60) main.postDelayed({ if (my == turn && afterSpeech != null) barge() }, 400)
@@ -439,7 +451,7 @@ class AssistantService : Service() {
     private fun wait(s: String) { val my = turn; main.postDelayed({ if (my == turn) speechOver() }, (1500L + s.length * 40).coerceAtMost(8000)) }
 
     private fun say(s: String) {
-        val e = tts; if (e == null || !ttsReady) return
+        val e = tts; if (e == null || !ttsReady) { ui.big(); return }   // bol na paye to likhkar dikhao
         val hindi = prefs.lang == "hi-IN" || s.any { it in '\u0900'..'\u097F' }
         e.setLanguage(if (hindi) Locale("hi", "IN") else Locale("en", "IN"))
         e.setSpeechRate(prefs.speed / 10f); e.setPitch(prefs.pitch / 10f)
@@ -457,7 +469,7 @@ class AssistantService : Service() {
 
     // ---------- Neeche dikhne wala panel ----------
 
-    private fun show(s: String) { Bus.status(s); ui.answer(s, false) }
+    private fun show(s: String) { Bus.status(s); ui.big(); ui.answer(s, false) }
     private fun hide() = ui.hide()
 
     override fun onDestroy() {

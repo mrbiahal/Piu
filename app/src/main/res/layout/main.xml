@@ -34,6 +34,8 @@
         <Button android:id="@+id/battery" style="@style/Btn" />
         <Button android:id="@+id/touch" style="@style/Btn" />
         <Button android:id="@+id/notif" style="@style/Btn" />
+        <Switch android:id="@+id/mini" style="@style/Btn" android:text="Sirf chhota gola dikhe (phone chalate hue baat)" />
+        <Switch android:id="@+id/flow" style="@style/Btn" android:text="Jawab ke baad khud phir sune" />
         <Switch android:id="@+id/read" style="@style/Btn" android:textColor="@color/text"
             android:text="Message aur caller ka naam sunaye" />
 

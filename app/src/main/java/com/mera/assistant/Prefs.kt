@@ -20,6 +20,10 @@ class Prefs(c: Context) {
     var busyText: String get() = s("busyText", "Main abhi busy hoon, thodi der mein baat karta/karti hoon."); set(v) = put("busyText", v)
     var sos: String get() = s("sos", ""); set(v) = put("sos", v)
     val sosNumbers get() = sos.split(",").map { n -> n.filter { it.isDigit() || it == '+' } }.filter { it.length >= 3 }.take(5)
+    /** Baat karte waqt panel ki jagah chhota gola */
+    var mini: Boolean get() = p.getBoolean("mini", true); set(v) = p.edit().putBoolean("mini", v).apply()
+    /** AI ke jawab ke baad khud phir sune */
+    var flow: Boolean get() = p.getBoolean("flow", true); set(v) = p.edit().putBoolean("flow", v).apply()
     var mood: Int get() = p.getInt("mood", 0); set(v) = p.edit().putInt("mood", v).apply()
     /** 5..20 = 0.5x..2x */
     var speed: Int get() = p.getInt("speed", 10); set(v) = p.edit().putInt("speed", v.coerceIn(5, 20)).apply()

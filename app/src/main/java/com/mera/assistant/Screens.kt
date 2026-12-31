@@ -66,6 +66,8 @@ class MainActivity : Activity() {
 
         findViewById<View>(R.id.touch).setOnClickListener { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         findViewById<View>(R.id.notif).setOnClickListener { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        val mini = findViewById<Switch>(R.id.mini); mini.isChecked = prefs.mini; mini.setOnClickListener { prefs.mini = mini.isChecked }
+        val flow = findViewById<Switch>(R.id.flow); flow.isChecked = prefs.flow; flow.setOnClickListener { prefs.flow = flow.isChecked }
         val read = findViewById<Switch>(R.id.read); read.isChecked = prefs.read
         read.setOnClickListener { prefs.read = read.isChecked }
 
@@ -142,7 +144,7 @@ class MainActivity : Activity() {
         if (resources.getBoolean(R.bool.full) && TouchService.me == null) left.add("screen control")
         findViewById<TextView>(R.id.todo).let { it.text = "Setup baaki hai: " + left.joinToString(", ") + "  ›"; it.visibility = if (left.isEmpty()) View.GONE else View.VISIBLE }
         log.text = Bus.log.joinToString("\n"); log.visibility = if (Bus.log.isEmpty()) View.GONE else View.VISIBLE
-        findViewById<Switch>(R.id.wake).isChecked = prefs.wake
+        findViewById<Switch>(R.id.wake).isChecked = prefs.wake; findViewById<Switch>(R.id.mini).isChecked = prefs.mini
         fun mark(id: Int, s: String, done: Boolean) { findViewById<Button>(id).text = if (done) "$s ✓" else s }
         mark(R.id.perm, "1. Mic, contacts aur call, SMS, location, calendar",
             ok(Manifest.permission.RECORD_AUDIO) && ok(Manifest.permission.READ_CONTACTS) && ok(Manifest.permission.CALL_PHONE) &&
