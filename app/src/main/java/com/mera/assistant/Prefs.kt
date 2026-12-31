@@ -30,7 +30,8 @@ class Prefs(c: Context) {
 
 /** Service se screen tak khabar pahunchata hai (sirf main thread) */
 object Bus {
-    var status = "Taiyaar"
+    const val HELLO = "Namaste! Kya karna hai?"
+    var status = HELLO
     val log = ArrayDeque<String>()
     var listener: (() -> Unit)? = null
     fun status(s: String) { status = s; listener?.invoke() }

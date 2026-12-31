@@ -138,7 +138,7 @@ class AssistantService : Service() {
 
     private fun startWake() {
         stopWake()
-        if (!prefs.wake) { Bus.status("Taiyaar"); stopSelf(); return }
+        if (!prefs.wake) { Bus.status(Bus.HELLO); stopSelf(); return }
         if (model == null) { Bus.status("Wake word taiyaar ho raha hai..."); load(); return }
         val phrases = Wake.expand(prefs.phrase)
         val ok = hear(phrases + Wake.morning.drop(1)) { said ->
@@ -464,7 +464,7 @@ class AssistantService : Service() {
         dead = true; me = null; loud(); turn++; stopFind(); ringBack()
         main.removeCallbacksAndMessages(null)
         stopWake(); stt?.destroy(); tts?.shutdown(); hide(); pool.shutdownNow(); model?.close()
-        Bus.status("Taiyaar")
+        Bus.status(Bus.HELLO)
         super.onDestroy()
     }
 }

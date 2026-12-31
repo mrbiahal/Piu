@@ -15,12 +15,9 @@ else: print('NOT FOUND',sys.argv[1])
 P
 }
 adb shell am start -W -n $A/.MainActivity; sleep 4; shot home
-adb shell input tap 160 $(( $(adb shell wm size | grep -oE '[0-9]+$') * 0 + 1 )) || true
-adb shell settings put global window_animation_scale 1; adb shell settings put global animator_duration_scale 1
-adb shell am start -n $A/.Diamond; sleep 1; shot listen1; sleep 1; shot listen2; sleep 5; shot listen3
-adb shell am force-stop $A; adb shell am start -W -n $A/.MainActivity; sleep 3
-adb shell settings put global animator_duration_scale 0; tap "Setting"; sleep 2; shot settings
-adb shell input keyevent 4; sleep 1; tap "Good morning"; sleep 4; shot answer; sleep 2; adb shell settings put global animator_duration_scale 1
-sleep 12; shot after
+adb shell settings put global animator_duration_scale 0; tap "Good morning"; adb shell settings put global animator_duration_scale 1
+for n in 1 2 3 4 5 6 7 8; do sleep 1; adb exec-out screencap -p > a$n.png; done
+for n in 3 5 8; do cp a$n.png t.png; python3 -c "from PIL import Image;i=Image.open('t.png').convert('RGB');i.thumbnail((420,900));i.save('t.jpg',quality=62)"; echo "IMG answer$n $(base64 -w0 t.jpg)" >> out.txt; done
+sleep 14; shot later
 adb logcat -d -v brief | grep -E "AndroidRuntime|FATAL|$A" | grep -vE "Finsky|PackageManager" | tail -60 | sed 's/^/LOG /' >> out.txt
 true

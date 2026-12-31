@@ -98,7 +98,8 @@ class EdgeGlow(c: Context) : Moving(c) {
     override fun paintFrame(k: Canvas, dt: Float) {
         val s = shader ?: return
         m.setRotate(Look.phase(4000) * 360, width / 2f, height / 2f); s.setLocalMatrix(m); paint.shader = s
-        for ((wide, a) in listOf(22f to 28, 12f to 60, 4f to 255)) {
+        for (n in 0..12) {
+            val wide = if (n == 12) 4f else 28f - n * 2; val a = if (n == 12) 255 else 5 + n * 2
             paint.strokeWidth = wide * dp; paint.alpha = a
             val i = wide * dp / 2; r.set(i, i, width - i, height - i); k.drawRoundRect(r, 30 * dp, 30 * dp, paint)
         }
@@ -153,11 +154,11 @@ class Orb(c: Context, a: AttributeSet? = null) : Moving(c, a) {
     private val blobs = arrayOfNulls<RadialGradient>(3)
     private val mic = c.getDrawable(R.drawable.ic_mic)!!.mutate().also { it.setTint(Color.WHITE) }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        val r = min(w, h) * 0.42f
+        val r = min(w, h) * 0.36f
         for (i in 0..2) blobs[i] = RadialGradient(0f, 0f, r, intArrayOf(colors[i], Look.alpha(colors[i], .55f), Look.alpha(colors[i], 0f)), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
     }
     override fun paintFrame(k: Canvas, dt: Float) {
-        val r = min(width, height) * 0.42f; val a = Look.phase(if (live) 2200L else 6000L) * 2 * PI.toFloat()
+        val r = min(width, height) * 0.36f; val a = Look.phase(if (live) 2200L else 6000L) * 2 * PI.toFloat()
         for (i in 0..2) {
             val b = a + i * 2.094f; k.save()
             k.translate(width / 2f + cos(b) * r * .22f, height / 2f + sin(b) * r * .22f)
@@ -204,7 +205,7 @@ class Sheet(c: Context) : LinearLayout(c) {
     var thinking = false; set(v) { field = v; invalidate() }
     private var tall = 0; private var goal = 0; private var grow: ValueAnimator? = null
 
-    init { orientation = VERTICAL; setWillNotDraw(false); fill.color = Look.alpha(Look.BG, .93f); line.style = Paint.Style.STROKE; line.strokeWidth = 1.6f * dp }
+    init { orientation = VERTICAL; setWillNotDraw(false); fill.color = Look.alpha(Look.BG, .985f); line.style = Paint.Style.STROKE; line.strokeWidth = 1.6f * dp }
 
     override fun onMeasure(w: Int, h: Int) {
         super.onMeasure(w, h)
