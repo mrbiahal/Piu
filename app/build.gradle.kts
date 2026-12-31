@@ -9,8 +9,8 @@ android {
         applicationId = "com.mera.assistant"
         minSdk = 29
         targetSdk = 34
-        versionCode = 13
-        versionName = "3.5"
+        versionCode = 14
+        versionName = "3.6"
     }
     flavorDimensions += "size"
     productFlavors {

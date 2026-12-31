@@ -91,12 +91,12 @@ class MainActivity : Activity() {
         val speed = findViewById<SeekBar>(R.id.speed); speed.progress = prefs.speed - 5
         val pitch = findViewById<SeekBar>(R.id.pitch); pitch.progress = prefs.pitch - 5
         val mood = findViewById<Spinner>(R.id.mood)
-        mood.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("Seedhi baat", "Mazakiya", "Pyaar se"))
+        mood.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("Seedhi baat", "Mazakiya", "Pyaar se", "Best friend", "Girlfriend jaisa (flirty)"))
         mood.setSelection(prefs.mood)
         findViewById<View>(R.id.save).setOnClickListener {
             prefs.phrase = phrase.text.toString(); prefs.key = key.text.toString(); prefs.model = model.text.toString()
             prefs.sos = sos.text.toString(); prefs.busyNames = names.text.toString(); prefs.busyText = busyText.text.toString()
-            prefs.routines = routines.text.toString(); prefs.mood = mood.selectedItemPosition
+            prefs.routines = routines.text.toString(); if (prefs.mood != mood.selectedItemPosition) Ai.forget(); prefs.mood = mood.selectedItemPosition
             prefs.speed = speed.progress + 5; prefs.pitch = pitch.progress + 5
             prefs.lang = langs[lang.selectedItemPosition]
             phrase.setText(prefs.phrase)

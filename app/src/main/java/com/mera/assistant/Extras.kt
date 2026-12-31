@@ -77,6 +77,8 @@ class Splitter {
             val end = m.range.last + 1; val t = all.substring(done, end).trim()
             if (t.length >= 8) { out.add(t); done = end }
         }
+        // Pehla tukda comma par hi bol do, intezaar kam lage
+        if (done == 0 && all.length > 45) { val c = all.indexOf(", ", 22); if (c in 22..90) { out.add(all.substring(0, c + 1).trim()); done = c + 1 } }
         return out
     }
     fun end(): List<String> { val t = all.substring(done).trim(); done = all.length; return if (t.isEmpty()) emptyList() else listOf(t) }

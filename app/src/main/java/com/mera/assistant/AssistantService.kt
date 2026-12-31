@@ -37,6 +37,12 @@ class AssistantService : Service() {
         const val WAKE = "wake"
         const val STOP = "stop"
         const val CHANNEL = "assistant"
+        /** Awaaz ka engine app ke saath zinda rahta hai, har baar shuru karne ka intezaar nahi */
+        private var tts: TextToSpeech? = null
+        private var ttsReady = false
+        private var spoken = ""
+        /** Inke baad khud phir nahi sunna: doosri app khul gayi ya gaana chal raha hai */
+        private val DONE = setOf("open_app", "youtube", "call", "sms", "whatsapp", "message_app", "navigate", "search", "media", "volume", "key", "tap", "type", "scroll", "settings", "event", "answer_call", "reject_call", "torch", "alarm", "timer")
         fun send(c: Context, action: String) {
             c.startForegroundService(Intent(c, AssistantService::class.java).setAction(action))
         }
@@ -56,8 +62,6 @@ class AssistantService : Service() {
     private var wakeRec: Recognizer? = null
     private var wakeMic: Ear? = null
     private var stt: SpeechRecognizer? = null
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
     private val ui by lazy { Overlay(this, object : OverlayEvents {
         override fun typed(s: String) = said(s)
         override fun typing() { if (!sos) { halt(); live = false } }
@@ -84,7 +88,8 @@ class AssistantService : Service() {
         super.onCreate()
         prefs = Prefs(this); ai = Ai(prefs); actions = Actions(this) { if (busy) Bus.log("Piu: $it") else { busy = true; stopWake(); speak(it) } }; me = this
         channel(this)
-        tts = TextToSpeech(this) { s -> ttsReady = s == TextToSpeech.SUCCESS }
+        if (tts == null || !ttsReady) { spoken = ""; tts = TextToSpeech(applicationContext) { s -> ttsReady = s == TextToSpeech.SUCCESS; if (!ttsReady) tts = null } }
+        pool.execute { warmApps(applicationContext) }
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) = finished(id)
@@ -109,7 +114,7 @@ class AssistantService : Service() {
             Bus.status("Mic ki permission dein, phir app se chalu karein"); stopSelf(); return START_NOT_STICKY
         }
         when (i?.action) {
-            LISTEN -> { stopFind(); halt(); live = false; actions.clearPending(); listen() }
+            LISTEN -> { stopFind(); halt(); live = false; chatting = false; mute = 0; actions.clearPending(); listen() }
             TEXT -> { stopFind(); actions.clearPending(); said(i.getStringExtra("text") ?: "") }
             STOP -> { prefs.wake = false; stopSelf() }
             else -> if (!busy) startWake()
@@ -300,20 +305,20 @@ class AssistantService : Service() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             speak("Is phone mein Google speech service nahi mili. Google app install ya enable karein."); return
         }
-        load(); Bus.status("Boliye..."); ui.listening(live)
+        if (prefs.wake) load(); pool.execute { ai.warm() }; Bus.status("Boliye..."); ui.listening(live)
         val s = SpeechRecognizer.createSpeechRecognizer(this)
         stt = s
         s.setRecognitionListener(object : android.speech.RecognitionListener {
             override fun onResults(b: Bundle?) {
                 if (my != turn) return
                 val t = first(b)
-                if (t.isNullOrBlank()) { live = false; idle() } else heard(t)
+                if (t.isNullOrBlank()) again() else heard(t)
             }
-            override fun onPartialResults(b: Bundle?) { if (my == turn) first(b)?.ifBlank { null }?.let { Bus.status(it); ui.user(it) } }
+            override fun onPartialResults(b: Bundle?) { if (my == turn) first(b)?.ifBlank { null }?.let { Bus.status(it); ui.user(it); early(it, my) } }
             override fun onError(code: Int) {
                 if (my != turn) return
                 when (code) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> { live = false; idle() }
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> again()
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> speak("Internet nahi chal raha.")
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> speak("Google app ko mic ki permission dein.")
                     // Google ne abhi mic chhoda na ho to ek baar aur
@@ -336,15 +341,37 @@ class AssistantService : Service() {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, prefs.lang)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L))
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 600L))
     }
+
+    // Google "ho gaya" bole uska intezaar nahi: baat ruk gayi aur kaam saaf hai to turant karo
+    private var lastPart = ""
+    private fun early(s: String, my: Int) {
+        if (s == lastPart) return
+        lastPart = s
+        val a = Commands.parse(s)
+        val wait = when {
+            a == null -> 1300L
+            a.name in FAST -> 450L
+            a.name in setOf("sms", "whatsapp", "message_app", "reply", "remember", "remind", "type", "emergency") -> 1900L
+            else -> 800L
+        }
+        main.postDelayed({ if (my == turn && lastPart == s && stt != null) { turn++; stt?.destroy(); stt = null; heard(s) } }, wait)
+    }
+    private val FAST = setOf("open_app", "torch", "volume", "media", "key", "time", "date", "battery", "scroll", "stop", "answer_call", "reject_call")
+
+    /** Baat chal rahi thi aur aap chup rahe: ek mauka aur, phir band */
+    private var mute = 0
+    private fun again() { if (chatting && mute < 1) { mute++; turn++; listen() } else { live = false; chatting = false; idle() } }
+    private var chatting = false
 
     private fun first(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
 
     // ---------- Samajhna aur karna ----------
 
     private fun heard(text: String) {
-        unhush(); Bus.log("Aap: $text"); Bus.status(text); ui.user(text)
+        lastPart = ""; mute = 0; unhush(); Bus.log("Aap: $text"); Bus.status(text); ui.user(text)
         val local = Commands.parse(text)
         if (sos) {
             // "haan" (rokna hai), "nahi", "cancel", "ruko": sab ka matlab rokna
@@ -359,7 +386,7 @@ class AssistantService : Service() {
             "screen" -> { screen(local.a == "explain"); return }
             "morning", "weather" -> { slow { actions.run(local) }; return }
         }
-        if (local != null) { speak(actions.run(local)); return }
+        if (local != null) { val r = actions.run(local); speak(r, prefs.flow && local.name !in DONE); return }
         (actions.routine(text) ?: actions.recall(text))?.let { speak(it); return }
         if (prefs.key.isEmpty()) { speak(noKey()); return }
         think()
@@ -385,7 +412,7 @@ class AssistantService : Service() {
                 val a = r.getOrNull()
                 if (a != null && a.name != "none") { parts = 0; act(a) }
                 else if (a != null && cut.action == false) {
-                    val full = cut.all.toString().trim(); Bus.log("Piu: $full"); Bus.status(full); ui.answer(full)
+                    val full = cut.all.toString().trim(); mute = 0; Bus.log("Piu: $full"); Bus.status(full); ui.answer(full)
                     cut.end().forEach { say(it) }; after(full, prefs.flow); if (parts <= 0) wait(full)
                 } else if (a != null) speak(actions.run(a))
                 else if (cut.action == false && cut.all.isNotBlank()) { after(""); if (parts <= 0) speechOver() }
@@ -429,18 +456,19 @@ class AssistantService : Service() {
 
     // ---------- Bolna ----------
 
-    private fun speak(s: String) {
+    private fun speak(s: String, chat: Boolean = false) {
         if (s.isBlank()) { idle(); return }
         Bus.log("Piu: $s"); Bus.status(s); ui.answer(s)
         turn++; streaming = false; parts = 0; tts?.stop()
-        after(s); say(s); if (parts <= 0) wait(s)
+        after(s, chat); say(s); if (parts <= 0) wait(s)
     }
 
     /** Bolne ke baad: sawaal ho ya lagatar baat ho to suno, warna thodi der dikhakar band */
     private fun after(s: String, chat: Boolean = false) {
         val ask = s.trimEnd().endsWith("?")
         afterSpeech = {
-            if (ask || ((live || chat) && s.isNotEmpty())) { turn++; listen() }
+            chatting = ask || ((live || chat) && s.isNotEmpty())
+            if (chatting) { turn++; listen() }
             else { ui.quiet(); if (!sos) loud(); val my = turn; main.postDelayed({ if (my == turn) idle() }, if (ui.small) 900 else if (s.length > 120) 6000 else 3000) }
         }
         val my = turn
@@ -453,8 +481,11 @@ class AssistantService : Service() {
     private fun say(s: String) {
         val e = tts; if (e == null || !ttsReady) { ui.big(); return }   // bol na paye to likhkar dikhao
         val hindi = prefs.lang == "hi-IN" || s.any { it in '\u0900'..'\u097F' }
-        e.setLanguage(if (hindi) Locale("hi", "IN") else Locale("en", "IN"))
-        e.setSpeechRate(prefs.speed / 10f); e.setPitch(prefs.pitch / 10f)
+        val how = "$hindi ${prefs.speed} ${prefs.pitch}"
+        if (how != spoken) {
+            e.setLanguage(if (hindi) Locale("hi", "IN") else Locale("en", "IN"))
+            e.setSpeechRate(prefs.speed / 10f); e.setPitch(prefs.pitch / 10f); spoken = how
+        }
         if (e.speak(s, TextToSpeech.QUEUE_ADD, null, "$turn:${s.hashCode()}") == TextToSpeech.SUCCESS) parts++
     }
 
@@ -475,7 +506,7 @@ class AssistantService : Service() {
     override fun onDestroy() {
         dead = true; me = null; loud(); turn++; stopFind(); ringBack()
         main.removeCallbacksAndMessages(null)
-        stopWake(); stt?.destroy(); tts?.shutdown(); hide(); pool.shutdownNow(); model?.close()
+        stopWake(); stt?.destroy(); tts?.stop(); hide(); pool.shutdownNow(); model?.close()
         Bus.status(Bus.HELLO)
         super.onDestroy()
     }

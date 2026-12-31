@@ -21,6 +21,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** App ke naam ek baar padhkar yaad; har baar padhne mein ek-do second lagte the */
+@Volatile private var apps: Map<String, String>? = null
+fun readApps(c: Context): Map<String, String> {
+    val pm = c.packageManager; val tr = Transliterator.getInstance("Any-Latin; Latin-ASCII")
+    return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        .associate { tr.transliterate(it.loadLabel(pm).toString()) to it.activityInfo.packageName }.also { apps = it }
+}
+fun warmApps(c: Context) { if (apps == null) readApps(c) }
+
 /** Phone par asli kaam. do() bolne wala jawab lautata hai. */
 class Actions(private val c: Context, private val later: (String) -> Unit) {
     /** Piu ne kuch poocha ho to agla jawab yahan aata hai. null = jawab samajh nahi aaya */
@@ -358,11 +367,9 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
 
     /** App ka naam aur package */
     private fun findApp(q: String): Pair<String, String>? {
-        val pm = c.packageManager
-        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-        val byName = apps.groupBy { latin.transliterate(it.loadLabel(pm).toString()) }
-        val name = Match.best(latin.transliterate(q), byName.keys).minByOrNull { it.length } ?: return null
-        return name to byName.getValue(name)[0].activityInfo.packageName
+        fun look(m: Map<String, String>) = Match.best(latin.transliterate(q), m.keys).minByOrNull { it.length }?.let { it to m.getValue(it) }
+        val old = apps
+        return old?.let { look(it) }?.takeIf { c.packageManager.getLaunchIntentForPackage(it.second) != null } ?: look(readApps(c))
     }
 
     private fun openApp(q: String): String {

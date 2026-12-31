@@ -27,7 +27,7 @@ class TouchService : AccessibilityService() {
 
     private val main = Handler(Looper.getMainLooper())
 
-    override fun onServiceConnected() { me = this }
+    override fun onServiceConnected() { me = this; Thread { try { warmApps(applicationContext) } catch (e: Exception) { } }.start() }
     override fun onUnbind(i: Intent?): Boolean { me = null; return super.onUnbind(i) }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}

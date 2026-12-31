@@ -86,6 +86,8 @@ class CommandsTest {
         assertEquals(listOf("Bharat ki rajdhani Nayi Dilli hai."), s.add(" Nayi Dilli hai. Yahan 3.")); assertEquals(emptyList<String>(), s.add("5 crore log"))
         assertEquals(listOf("Yahan 3.5 crore log hain"), s.add(" hain") + s.end()); assertEquals(emptyList<String>(), s.end())
         val h = Splitter(); assertEquals(listOf("पहला वाक्य यह है।", "दूसरा वाक्य यह है।"), h.add("पहला वाक्य यह है। दूसरा वाक्य यह है।"))
+        val q = Splitter(); assertEquals(listOf("Arre waah, aaj to aap bade khush lag rahe ho,"), q.add("Arre waah, aaj to aap bade khush lag rahe ho, batao kya hua"))
+        assertEquals(listOf("batao kya hua"), q.end())
         val j = Splitter(); j.add(" {\"action\""); assertEquals(true, j.action)
         ok("iske baare mein batao", "screen", "explain"); ok("screen par kya likha hai samjhao", "screen", "explain"); ok("ये क्या है", "screen", "explain")
     }
