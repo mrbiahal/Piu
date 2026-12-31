@@ -246,7 +246,7 @@ interface OverlayEvents { fun typed(s: String); fun typing(); fun mic(); fun liv
 @SuppressLint("ClickableViewAccessibility")
 class Overlay(private val c: Context, private val on: OverlayEvents) {
     private class Parts(val edge: EdgeGlow, val root: FrameLayout, val sheet: Sheet, val gem: Gem, val bars: Bars, val you: TextView,
-                        val answer: WordText, val scroll: Tall, val box: EditText, val orb: Orb, val lp: WindowManager.LayoutParams)
+                        val answer: WordText, val scroll: Tall, val box: EditText, val orb: Orb, val lp: WindowManager.LayoutParams) { var glow = false }
     private var p: Parts? = null
     private val wm = c.getSystemService(WindowManager::class.java)
     private val dp = c.resources.displayMetrics.density
@@ -306,12 +306,12 @@ class Overlay(private val c: Context, private val on: OverlayEvents) {
         l.gravity = Gravity.BOTTOM; @Suppress("DEPRECATION") run { l.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
 
         val n = Parts(edge, root, sheet, gem, bars, you, answer, scroll, box, orb, l)
-        box.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_DOWN) { focus(n, true); on.typing() }; false }
+        box.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_DOWN) { focus(n, true); glow(n, false); on.typing() }; false }
         box.setOnEditorActionListener { _, _, _ -> val s = box.text.toString().trim(); if (s.isNotEmpty()) { box.setText(""); focus(n, false); on.typed(s) }; true }
         try { wm.addView(edge, el); wm.addView(root, l) } catch (e: Exception) { try { wm.removeView(edge) } catch (x: Exception) { }; return null }
+        edge.alpha = 0f; edge.visibility = View.INVISIBLE
         p = n; buzz(true)
         if (Look.moving) {
-            edge.alpha = 0f; edge.animate().alpha(1f).setDuration(350).start()
             sheet.translationY = 260 * dp; sheet.alpha = 0f
             sheet.animate().alpha(1f).translationY(0f).setDuration(700).setInterpolator(Spring.curve).start()
         }
@@ -331,19 +331,28 @@ class Overlay(private val c: Context, private val on: OverlayEvents) {
     private fun calm(n: Parts, think: Boolean) { n.gem.thinking = think; n.sheet.thinking = think; n.bars.talking = false; n.bars.level = 0f }
     private fun said(n: Parts, s: String) { n.you.text = s; n.you.visibility = if (s.isEmpty()) View.GONE else View.VISIBLE }
 
-    fun listening(live: Boolean) { val n = open() ?: return; focus(n, false); calm(n, false); said(n, if (live) "Sun rahi hoon... (lagatar baat)" else "Boliye..."); n.answer.visibility = View.GONE; n.answer.show(""); n.orb.live = true }
+    /** Kinaron ki roshni sirf tab jab Piu sun, soch ya bol rahi ho */
+    private fun glow(n: Parts, on: Boolean) {
+        if (n.glow == on) return
+        n.glow = on; n.edge.animate().cancel()
+        if (on) n.edge.visibility = View.VISIBLE
+        if (!Look.moving) { n.edge.alpha = if (on) 1f else 0f; if (!on) n.edge.visibility = View.INVISIBLE; return }
+        n.edge.animate().alpha(if (on) 1f else 0f).setDuration(300).withEndAction { if (!n.glow) n.edge.visibility = View.INVISIBLE }.start()
+    }
+
+    fun listening(live: Boolean) { val n = open() ?: return; glow(n, true); focus(n, false); calm(n, false); said(n, if (live) "Sun rahi hoon... (lagatar baat)" else "Boliye..."); n.answer.visibility = View.GONE; n.answer.show(""); n.orb.live = true }
     fun level(rms: Float) { p?.bars?.let { it.level = maxOf(it.level, ((rms + 2) / 12).coerceIn(0f, 1f)) } }
     fun user(s: String) { said(open() ?: return, s) }
-    fun thinking() { val n = open() ?: return; calm(n, true); n.orb.live = false }
+    fun thinking() { val n = open() ?: return; glow(n, true); calm(n, true); n.orb.live = false }
     fun answer(s: String, talk: Boolean = true) {
         val n = open() ?: return
         if (n.answer.visibility != View.VISIBLE) { n.answer.visibility = View.VISIBLE; buzz(false) }
-        calm(n, false); n.bars.talking = talk; n.orb.live = false; n.answer.show(s)
+        glow(n, talk); calm(n, false); n.bars.talking = talk; n.orb.live = false; n.answer.show(s)
         n.scroll.post { n.scroll.smoothScrollTo(0, n.answer.bottom) }
     }
-    fun quiet() { p?.bars?.talking = false }
+    fun quiet() { p?.let { it.bars.talking = false; glow(it, false) } }
     /** Screenshot lete waqt khud ko chhupana */
-    fun vanish(yes: Boolean) { p?.let { val v = if (yes) View.INVISIBLE else View.VISIBLE; focus(it, false); it.root.visibility = v; it.edge.visibility = v } }
+    fun vanish(yes: Boolean) { p?.let { val v = if (yes) View.INVISIBLE else View.VISIBLE; focus(it, false); it.root.visibility = v; it.edge.visibility = if (it.glow) v else View.INVISIBLE } }
 
     fun hide() {
         val n = p ?: return; p = null
