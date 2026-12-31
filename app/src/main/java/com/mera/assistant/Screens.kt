@@ -58,6 +58,14 @@ class MainActivity : Activity() {
         val read = findViewById<Switch>(R.id.read); read.isChecked = prefs.read
         read.setOnClickListener { prefs.read = read.isChecked }
 
+        if (!resources.getBoolean(R.bool.full)) {
+            for (id in listOf(R.id.touch, R.id.notif, R.id.read)) findViewById<View>(id).visibility = View.GONE
+            for (id in listOf(R.id.busyNames, R.id.busyText)) findViewById<View>(id).let { v ->
+                val p = v.parent as android.view.ViewGroup
+                v.visibility = View.GONE; p.getChildAt(p.indexOfChild(v) - 1).visibility = View.GONE
+            }
+        }
+
         val phrase = findViewById<EditText>(R.id.phrase); phrase.setText(prefs.phrase)
         val key = findViewById<EditText>(R.id.key); key.setText(prefs.key)
         val model = findViewById<EditText>(R.id.model); model.setText(prefs.model)

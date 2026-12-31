@@ -11,9 +11,18 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.10.2 }
-      - run: bash get-model.sh && gradle testDebugUnitTest assembleDebug --stacktrace
+      - run: bash get-model.sh && gradle testLiteDebugUnitTest assembleLiteDebug assembleFullDebug --stacktrace
+      - name: Name APKs and check Lite
+        run: |
+          cp app/build/outputs/apk/lite/debug/app-lite-debug.apk Piu-Lite.apk
+          cp app/build/outputs/apk/full/debug/app-full-debug.apk Piu-Full.apk
+          T=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$T" dump xmltree --file AndroidManifest.xml Piu-Lite.apk > lite.txt
+          "$T" dump xmltree --file AndroidManifest.xml Piu-Full.apk > full.txt
+          grep -c BIND_ full.txt
+          if grep -E "BIND_ACCESSIBILITY|BIND_NOTIFICATION|READ_SMS|RECEIVE_SMS" lite.txt; then echo "Lite has a blocked permission"; exit 1; fi
+          unzip -l Piu-Lite.apk | grep -E "libvosk|model/uuid"
       - uses: actions/upload-artifact@v4
-        with:
-          name: Piu-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+        with: { name: Piu-Lite, path: Piu-Lite.apk, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: Piu-Full, path: Piu-Full.apk, if-no-files-found: error }

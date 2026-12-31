@@ -3,8 +3,11 @@
 Android 10+ ke liye Hindi/English voice assistant. "Hello / Hey / Hi" + "Piu" ya "Diamond" bolkar jagayein.
 
 ## APK
-Har push par **Actions** tab mein APK banti hai: sabse upar wali hari build kholein, neeche **Artifacts** se `Piu-APK` download karein, zip kholein, `app-debug.apk` install karein. APK sirf isi repo se lein.
-Computer par: `bash get-model.sh`, phir folder Android Studio mein kholein.
+Har push par **Actions** tab mein do APK banti hain. Hari build kholein, neeche **Artifacts** se download karein, zip kholein, install karein. APK sirf isi repo se lein.
+- **Piu-Lite:** phone par seedhe install hoti hai. Screen control, message padhna/jawab, caller ka naam, busy jawab aur phone lock isme nahi hain.
+- **Piu-Full:** sab kuch. India mein Play Protect ise browser ya file manager se install nahi hone deta, kyunki isme Accessibility aur notification access hai. Computer se: `adb install -r Piu-Full.apk` (Lite ke upar hi lag jati hai).
+
+Computer par build: `bash get-model.sh`, phir folder Android Studio mein kholein.
 
 ## Setup
 App mein 1 se 6 tak ke button dabayein, AI key daalein, Save karein, "Piu hamesha sune" chalu karein.

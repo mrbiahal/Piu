@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play Protect in do services wali app ko file manager se install nahi hone deta -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name="com.mera.assistant.TouchService" tools:node="remove" />
+        <service android:name="com.mera.assistant.MessageListener" tools:node="remove" />
+    </application>
+</manifest>

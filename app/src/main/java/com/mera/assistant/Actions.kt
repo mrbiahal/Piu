@@ -30,6 +30,10 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
 
     private fun t(h: String, e: String) = if (hi) h else e
 
+    private val full = c.resources.getBoolean(R.bool.full)
+    private fun lite() = t("ये काम लाइट वर्जन में नहीं है।", "This is not in the Lite version.")
+    fun noTouch() = if (full) t("पहले ऐप में बटन 5 से स्क्रीन कंट्रोल चालू कीजिए।", "Turn on screen control with button 5 first.") else lite()
+
     fun hasPending() = pending != null
 
     fun resolvePending(text: String): String? {
@@ -61,7 +65,7 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
     }
 
     private fun touch(f: (TouchService) -> String): String =
-        TouchService.me?.let(f) ?: t("पहले ऐप में बटन 5 से स्क्रीन कंट्रोल चालू कीजिए।", "Turn on screen control with button 5 first.")
+        TouchService.me?.let(f) ?: noTouch()
 
     private fun why(r: String?) = when (r) {
         null -> ""
@@ -152,6 +156,7 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
     }
 
     private fun perform(x: Act): String {
+        if (!full && x.name in setOf("reply", "read_message", "busy", "read_mode")) return lite()
         when (x.name) {
             "call", "sms", "whatsapp" -> return contact(x)
             "alarm" -> {
@@ -320,12 +325,18 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
     }
 
     private fun play(q: String): String {
+        if (TouchService.me == null) try {
+            // YouTube Music gaana khud chala deta hai, screen control ke bina
+            go(Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage("com.google.android.apps.youtube.music")
+                .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*").putExtra(android.app.SearchManager.QUERY, q))
+            return ""
+        } catch (e: Exception) { }
         val yt = "com.google.android.youtube"
         val app = Intent(Intent.ACTION_SEARCH).setPackage(yt).putExtra("query", q)
         try { go(app) } catch (e: Exception) {
             view("https://www.youtube.com/results?search_query=" + Uri.encode(q)); return t("यूट्यूब पर खोज दिया।", "Here it is on YouTube.")
         }
-        val ts = TouchService.me ?: return t("यूट्यूब पर खोज दिया। अपने आप चलाने के लिए ऐप में बटन 5 चालू कीजिए।", "Here it is on YouTube. Turn on button 5 in the app so I can play it.")
+        val ts = TouchService.me ?: return t("यूट्यूब पर गाना सामने है, टैप कर दीजिए।", "The song is on YouTube, please tap it.")
         ts.playFirst { ok -> if (!ok) later(t("गाना सामने है, टैप कर दीजिए।", "The song is on screen, please tap it.")) }
         return ""
     }
@@ -357,7 +368,7 @@ class Actions(private val c: Context, private val later: (String) -> Unit) {
     private fun messageApp(x: Act): String {
         val (app, pkg) = findApp(x.app) ?: return t("${x.app} ऐप नहीं मिला।", "I could not find ${x.app}.")
         if (pkg.startsWith("com.whatsapp")) return contact(x.copy(name = "whatsapp"))
-        val ts = touchOrNull() ?: return t("पहले ऐप में बटन 5 से स्क्रीन कंट्रोल चालू कीजिए।", "Turn on screen control with button 5 first.")
+        val ts = touchOrNull() ?: return noTouch()
         if (ts.isMoney(pkg) || ts.isMoney(app)) return why("money")
         if (x.b.isBlank()) { pending = { messageApp(x.copy(b = it)) }; return t("${x.a} को क्या लिखूं?", "What should I say to ${x.a}?") }
         return confirm(t("$app पर ${x.a} को भेजूं: ${x.b}?", "Send to ${x.a} on $app: ${x.b}?")) {

@@ -338,7 +338,7 @@ class AssistantService : Service() {
 
     private fun screen(explain: Boolean) {
         val hi = prefs.lang == "hi-IN"
-        val ts = TouchService.me ?: return speak(if (hi) "पहले ऐप में बटन 5 चालू कीजिए।" else "Turn on button 5 in the app first.")
+        val ts = TouchService.me ?: return speak(actions.noTouch())
         val s = ts.read() ?: return speak(if (hi) "पैसे वाले ऐप और पासवर्ड वाली स्क्रीन नहीं पढ़ी जाती।" else "I do not read payment or password screens.")
         if (s.isBlank()) return speak(if (hi) "स्क्रीन पर कुछ पढ़ने लायक नहीं मिला।" else "I found nothing to read on screen.")
         if (!explain) return speak(s.take(700))

@@ -9,8 +9,13 @@ android {
         applicationId = "com.mera.assistant"
         minSdk = 29
         targetSdk = 34
-        versionCode = 5
-        versionName = "2.0"
+        versionCode = 6
+        versionName = "2.1"
+    }
+    flavorDimensions += "size"
+    productFlavors {
+        create("lite") { dimension = "size" }
+        create("full") { dimension = "size" }
     }
     // Ek hi key, taaki naya APK purane ke upar update ho sake
     signingConfigs {
