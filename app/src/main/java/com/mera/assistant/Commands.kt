@@ -7,7 +7,7 @@ data class Act(val name: String, val a: String = "", val b: String = "", val say
 object Commands {
     private const val DO = "(?:karo|kar do|kardo|karna|kar|lagao|laga do|lagana|milao|mila do|करो|कर दो|करना|लगाओ|लगा दो|लगाना|मिलाओ)"
     private const val CALL = "(?:call|phone|फोन|फ़ोन|कॉल)"
-    private val OFF = Regex("(^| )(off|band|bujha\\w*|बंद|बन्द|बुझा\\S*)( |$)")
+    private val OFF = Regex("(^| )(off|ऑफ|ऑफ़|band|bujha\\w*|बंद|बन्द|बुझा\\S*)( |$)")
 
     private val APPS = setOf("youtube", "whatsapp", "camera", "chrome", "instagram", "facebook", "यूट्यूब", "व्हाट्सएप", "कैमरा", "क्रोम", "इंस्टाग्राम", "फेसबुक")
     private val KEYS = listOf(
@@ -38,9 +38,33 @@ object Commands {
         .replace(Regex("[,?!।\"]|\\.(?!\\d)"), " ")
         .replace(Regex("\\s+"), " ").trim()
 
+    private val POLITE = Regex("^(?:(?:please|plz|pls|kripya|zara|suno|achha|accha|ok|okay|hey|piu|diamond|प्लीज|प्लीज़|कृपया|जरा|ज़रा|सुनो|अच्छा|ओके|हे|पीयू|पिउ|पियू|डायमंड) )+")
+    private val TAIL = Regex("(?: (?:please|plz|na|yaar|bhai|प्लीज|प्लीज़|ना|यार|भाई))+$")
+    // Hindi mein sunte waqt phone English shabd bhi Devanagari mein likhta hai: "प्लीज कॉल राजू"
+    private val ROMAN = ("कॉल=call काल=call फोन=phone फ़ोन=phone डायल=dial ओपन=open लॉन्च=launch प्ले=play टॉर्च=torch टार्च=torch फ्लैशलाइट=flashlight लाइट=light " +
+        "ऑन=on ऑफ=off ऑफ़=off टर्न=turn स्विच=switch लॉक=lock अनलॉक=unlock माय=my माई=my मी=me द=the सेट=set अलार्म=alarm टाइमर=timer फॉर=for फ़ॉर=for टू=to " +
+        "मैसेज=message मेसेज=message एसएमएस=sms व्हाट्सएप=whatsapp व्हाट्सप्प=whatsapp वॉट्सऐप=whatsapp व्हाट्सऐप=whatsapp यूट्यूब=youtube इंस्टाग्राम=instagram टेलीग्राम=telegram " +
+        "फेसबुक=facebook कैमरा=camera क्रोम=chrome गूगल=google मैप्स=maps मैप=maps सेंड=send ए=a वॉल्यूम=volume अप=up डाउन=down म्यूट=mute नेक्स्ट=next प्रीवियस=previous पॉज=pause " +
+        "सॉन्ग=song म्यूजिक=music गाना=gaana वीडियो=video स्क्रीनशॉट=screenshot टेक=take स्क्रीन=screen होम=home बैक=back गो=go स्टॉप=stop कैंसिल=cancel व्हाट=what इज=is इज़=is टाइम=time " +
+        "डेट=date वेदर=weather रीड=read रिप्लाई=reply आंसर=answer रिजेक्ट=reject नेविगेट=navigate सर्च=search एएम=am पीएम=pm मिनट=minute मिनट्स=minutes मिनिट=minute सेकंड=second घंटे=ghante " +
+        "रिमाइंड=remind स्क्रॉल=scroll टैप=tap को=ko पर=par पे=pe कि=ki की=ki करो=karo कर=kar करना=karna दो=do दे=de लगाओ=lagao लगा=laga भेजो=bhejo भेज=bhej खोलो=kholo खोल=khol " +
+        "चलाओ=chalao चला=chala बजाओ=bajao बजा=baja जलाओ=jalao जला=jala बंद=band चालू=chalu और=aur का=ka बजे=baje सुबह=subah शाम=shaam रात=raat").split(" ").associate { it.substringBefore("=") to it.substringAfter("=") }
+    private val SOFT = listOf("kijiye|kariye|kijiyega|karna hai|karna" to "karo", "कीजिए|कीजिये|करिए|करना है|करना" to "करो", "dijiye|dijiyega|dena" to "do", "दीजिए|दीजिये|देना" to "दो",
+        "kholiye" to "kholo", "खोलिए|खोलिये" to "खोलो", "lagaiye" to "lagao", "लगाइए|लगाइये" to "लगाओ", "chalaiye" to "chalao", "चलाइए|चलाइये" to "चलाओ",
+        "bajaiye" to "bajao", "बजाइए|बजाइये" to "बजाओ", "bhejiye" to "bhejo", "भेजिए|भेजिये" to "भेजो").map { Regex("(?<= )(?:${it.first})(?= |$)") to it.second }
+
+    /** Teen koshish: jaisa bola; narm shabd hatakar; English shabdon ko angrezi lipi mein karke */
     fun parse(raw: String): Act? {
-        val t = clean(raw)
-        if (t.isEmpty()) return null
+        val all = clean(raw); if (all.isEmpty()) return null
+        val t = all.replace(POLITE, "").ifEmpty { all }
+        one(t)?.let { return it }
+        var s = t.replace(TAIL, ""); for ((a, b) in SOFT) s = s.replace(a, b)
+        if (s != t) one(s)?.let { return it }
+        val r = s.split(" ").joinToString(" ") { ROMAN[it] ?: it }
+        return if (r != s) one(r) else null
+    }
+
+    private fun one(t: String): Act? {
         if (t in setOf("stop", "cancel", "chup", "ruko", "ruk jao", "bas", "rehne do", "बस", "चुप", "रुको", "रहने दो", "कैंसिल")) return Act("stop")
 
         if (Regex("^(?:(?:hey|he|hi|hello|helo|namaste|namaskar|हे|हाय|हेलो|हैलो|नमस्ते|नमस्कार|piu|diamond|पीयू|पिउ|पियू|डायमंड)(?: |$))+$").matches(t)) return Act("talk", "hello")
@@ -97,6 +121,10 @@ object Commands {
                 }
             }
 
+        Regex("^send (?:a )?(whatsapp|sms|message)(?: message)? to (.+?)(?: (?:saying|that|ki) (.+))?$").find(t)?.let {
+            return Act(if (it.groupValues[1] == "whatsapp") "whatsapp" else "sms", it.groupValues[2], it.groupValues[3])
+        }
+
         // Message, call se pehle: "Rahul ko message karo ki call kare"
         Regex("^(.+?) (?:ko|को) (?:(?:whatsapp|व्हाट्सएप|व्हाट्सप्प|वॉट्सऐप) ?(?:par|pe|पर|पे)? ?(?:message|msg|मैसेज)?) ?(?:karo|kar do|bhejo|bhej do|करो|कर दो|भेजो|भेज दो)? ?(?:(?:ki|that|कि|की) )?(.*)$")
             .find(t)?.let { return Act("whatsapp", it.groupValues[1], it.groupValues[2]) }
@@ -104,7 +132,9 @@ object Commands {
             .find(t)?.let { return Act("sms", it.groupValues[1], it.groupValues[2]) }
 
         Regex("^(.+?) (?:ko|को) $CALL(?: $DO)?$").find(t)?.let { return Act("call", it.groupValues[1]) }
-        Regex("^(?:call|dial) (?:to )?(.+?)(?: $DO)?$").find(t)?.let { return Act("call", it.groupValues[1]) }
+        Regex("^(?:make a )?(?:call|dial|कॉल) (?:$DO )?(?:to )?(.+?)(?: (?:ko|को))?(?: $DO)?$").find(t)?.let { return Act("call", it.groupValues[1]) }
+        Regex("^(?:phone|फोन|फ़ोन) (?:$DO )?(.+?) (?:ko|को)(?: $DO)?$").find(t)?.let { return Act("call", it.groupValues[1]) }
+        Regex("^(\\S+(?: \\S+)?) $CALL(?: $DO)?$").find(t)?.let { return Act("call", it.groupValues[1]) }
 
         if (has(t, "battery", "बैटरी")) return Act("battery")
         if (has(t, "volume", "awaaz", "awaz", "वॉल्यूम", "आवाज", "आवाज़")) {
@@ -126,6 +156,7 @@ object Commands {
                 if (yt.isEmpty() && song.isEmpty() && q in APPS) return Act("open_app", q)
                 if (weak.isEmpty() || yt.isNotEmpty() || song.isNotEmpty()) return Act("youtube", q)
             }
+        Regex("^(?:gaana|gana|गाना) (?:chalao|bajao|play karo|चलाओ|बजाओ) (.+)$").find(t)?.let { return Act("youtube", it.groupValues[1]) }
         Regex("^play (.+?)(?: on youtube)?$").find(t)?.let { return Act("youtube", it.groupValues[1]) }
         Regex("^(.+?) (?:ka|का) (?:rasta|raasta|रास्ता)(?: .*)?$").find(t)?.let { return Act("navigate", it.groupValues[1]) }
         Regex("^navigate to (.+)$").find(t)?.let { return Act("navigate", it.groupValues[1]) }

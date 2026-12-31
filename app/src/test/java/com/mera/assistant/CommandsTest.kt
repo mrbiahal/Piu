@@ -90,6 +90,16 @@ class CommandsTest {
         ok("iske baare mein batao", "screen", "explain"); ok("screen par kya likha hai samjhao", "screen", "explain"); ok("ये क्या है", "screen", "explain")
     }
 
+    @Test fun hindiScriptEnglish() {
+        for (s in listOf("प्लीज कॉल राजू", "कॉल राजू", "राजू को कॉल", "राजू को कॉल लगाओ ना", "राजू को कॉल कीजिए", "राजू को फोन करना है", "राजू कॉल करो", "कॉल करो राजू को", "पीयू राजू को कॉल करो")) ok(s, "call", "राजू")
+        ok("please call Raju", "call", "raju"); ok("please Raju ko call karo", "call", "raju"); ok("call Raju Bhaiya", "call", "raju bhaiya")
+        ok("ओपन यूट्यूब", "open_app", "youtube"); ok("व्हाट्सएप खोलिए", "open_app", "व्हाट्सएप"); ok("प्ले केसरिया", "youtube", "केसरिया"); ok("गाना बजाओ केसरिया", "youtube", "केसरिया")
+        ok("टर्न ऑन द टॉर्च", "torch", "on"); ok("टॉर्च ऑफ करो", "torch", "off"); ok("प्लीज लॉक माय फोन", "key", "lock"); ok("टेक ए स्क्रीनशॉट", "key", "screenshot")
+        ok("सेट अलार्म फॉर 7 एएम", "alarm", "07:00"); ok("व्हाट इज द टाइम", "time"); ok("सेंड व्हाट्सएप मैसेज टू राजू", "whatsapp", "राजू"); ok("send message to Raju saying hello", "sms", "raju", "hello")
+        ok("call uthao", "answer_call"); ok("कॉल कट करो", "reject_call"); ok("प्लीज", null); ok("phone kahan hai", "find_phone")
+        ok("phone ki battery kitni hai", "battery"); ok("phone lock karo", "key", "lock"); ok("Hello Piu", "talk", "hello")
+    }
+
     @Test fun names() {
         val n = listOf("Rahul Sharma", "Rahul Verma", "Mummy", "Papa", "Papa Office", "Priya", "Pooja")
         assertEquals(listOf("Rahul Sharma", "Rahul Verma"), Match.best("rahul", n))

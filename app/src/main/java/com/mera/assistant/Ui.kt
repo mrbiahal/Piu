@@ -205,10 +205,11 @@ class Sheet(c: Context) : LinearLayout(c) {
     var thinking = false; set(v) { field = v; invalidate() }
     private var tall = 0; private var goal = 0; private var grow: ValueAnimator? = null
 
-    init { orientation = VERTICAL; setWillNotDraw(false); fill.color = Look.alpha(Look.BG, .985f); line.style = Paint.Style.STROKE; line.strokeWidth = 1.6f * dp }
+    init { orientation = VERTICAL; setWillNotDraw(false); fill.color = Look.BG; line.style = Paint.Style.STROKE; line.strokeWidth = 1.6f * dp }
 
     override fun onMeasure(w: Int, h: Int) {
-        super.onMeasure(w, h)
+        // Khidki ki purani oonchai se bandhe bina asli oonchai naapo, warna neeche ki patti dab jati hai
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         val want = measuredHeight
         if (goal == 0 || !Look.moving) { goal = want; tall = want }
         else if (want != goal) {

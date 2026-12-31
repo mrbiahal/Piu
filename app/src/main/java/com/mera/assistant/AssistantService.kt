@@ -126,7 +126,7 @@ class AssistantService : Service() {
     private fun note(): Notification {
         fun svc(a: String, code: Int) = PendingIntent.getService(this, code,
             Intent(this, AssistantService::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_mic).setContentTitle(getString(R.string.app_name))
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(getString(R.string.app_name))
             .setContentText(if (prefs.wake) "\"${first()}\" boliye" else "Taiyaar").setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .addAction(Notification.Action.Builder(null, "Bolein", svc(LISTEN, 1)).build())
@@ -356,7 +356,7 @@ class AssistantService : Service() {
         }
     }
 
-    private fun noKey() = if (prefs.lang == "hi-IN") "इसके लिए ऐप की सेटिंग में AI key डालनी होगी।" else "Add an AI key in the app settings for this."
+    private fun noKey() = if (prefs.lang == "hi-IN") "ये मुझे समझ नहीं आया। ऐसे बोलिए: राजू को कॉल करो। खुले सवालों के लिए सेटिंग में AI key डालिए।" else "I did not get that. Try: call Raju. For open questions, add an AI key in settings."
     private fun think() { Bus.status("Ek second..."); ui.thinking() }
 
     /** AI ka jawab aate-aate dikhao aur bolo. Phone ka kaam nikle to act() ko do. */
@@ -406,7 +406,7 @@ class AssistantService : Service() {
         val s = ts.read() ?: return speak(if (hi) "पैसे वाले ऐप और पासवर्ड वाली स्क्रीन नहीं पढ़ी जाती।" else "I do not read payment or password screens.")
         if (s.isBlank() && !explain) return speak(if (hi) "स्क्रीन पर कुछ पढ़ने लायक नहीं मिला।" else "I found nothing to read on screen.")
         if (!explain) return speak(s.take(700))
-        if (prefs.key.isEmpty()) return speak(noKey())
+        if (prefs.key.isEmpty()) return speak(if (hi) "स्क्रीन समझाने के लिए सेटिंग में AI key डालनी होगी।" else "Add an AI key in settings so I can explain the screen.")
         // Panel hataakar screenshot, taaki Piu khud beech mein na aaye
         ui.vanish(true); val my = turn
         main.postDelayed({ if (my == turn) ts.shot { jpg -> if (my == turn) {
