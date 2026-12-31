@@ -40,7 +40,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.back).setOnClickListener { page(false) }
         findViewById<View>(R.id.todo).setOnClickListener { page(true) }
         val chips = findViewById<android.widget.LinearLayout>(R.id.chips); val dp = resources.displayMetrics.density
-        for (s in listOf("Good morning", "Kesariya gaana chalao", "Aaj mausam kaisa hai", "10 minute ka timer lagao", "Torch jalao", "Mujhe ek chutkula sunao")) {
+        for (s in listOf("प्लीज कॉल राजू", "YouTube kholo", "Aaj mausam kaisa hai", "10 minute ka timer lagao", "Torch jalao", "Mujhe ek chutkula sunao")) {
             val v = TextView(this); v.text = s; v.textSize = 15f; v.setTextColor(Look.TEXT); v.setBackgroundResource(R.drawable.chip)
             v.setPadding((18 * dp).toInt(), (14 * dp).toInt(), (18 * dp).toInt(), (14 * dp).toInt())
             v.setOnClickListener { withMic { AssistantService.text(this, s) } }
